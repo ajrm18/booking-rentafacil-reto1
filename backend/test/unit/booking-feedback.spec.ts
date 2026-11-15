@@ -2,7 +2,7 @@ import express from 'express';
 import request from 'supertest';
 import { randomUUID } from 'crypto';
 import { HttpException } from '@nestjs/common';
-import { apiKeyV3Middleware, claveValidaV3, rentafacilApiKey } from '../../src/common/rentafacil-api-key';
+import { apiKeyV3Middleware, claveValidaV3, DETALLE_MISSING_API_KEY, rentafacilApiKey } from '../../src/common/rentafacil-api-key';
 import { V3AuthGuard } from '../../src/common/guards/v3-auth.guard';
 import { IdempotencyOpcionalGuard, IdempotencyV2Guard } from '../../src/modules/autos-v2/idempotency-v2.guard';
 import { assertReservablePorRango } from '../../src/modules/autos-v2/reservas-v2.service';
@@ -178,7 +178,7 @@ describe('Ajuste 4: X-API-Key obligatoria en /api/v3/autos/orders*, /autos/reser
     expect(r.headers['content-type']).toMatch(/application\/problem\+json/);
     expect(r.body).toMatchObject({
       type: 'https://rentafacil.ec/errors/unauthorized', title: 'Unauthorized', status: 401,
-      detail: 'X-API-Key missing or invalid', code: 'MISSING_API_KEY',
+      detail: DETALLE_MISSING_API_KEY, code: 'MISSING_API_KEY',
     });
   });
 
@@ -187,7 +187,7 @@ describe('Ajuste 4: X-API-Key obligatoria en /api/v3/autos/orders*, /autos/reser
     const ok = await request(app).get('/api/v3/autos/orders').set('X-API-Key', CLAVE);
     expect(ok.status).toBe(200);
     const lineas = lineasCapturadas();
-    expect(lineas.some((l) => /\[AUTH\] \/api\/v3\/autos\/orders -> OK sender=BOOKING/.test(l))).toBe(true);
+    expect(lineas.some((l) => /\[AUTH\] \/api\/v3\/autos\/orders -> X-API-Key valida -> OK sender=BOOKING/.test(l))).toBe(true);
     expect(lineas.some((l) => /\[AUTH\] \/api\/v3\/autos\/orders -> 401 MISSING_API_KEY/.test(l))).toBe(true);
   });
 
@@ -280,8 +280,8 @@ describe('Ajuste 7: cancelar una orden ya entregada -> 409 ORDER_ALREADY_DELIVER
       expect(e).toBeInstanceOf(HttpException);
       expect(e.getStatus()).toBe(409);
       expect(e.getResponse()).toEqual({
-        type: 'https://rentafacil.ec/errors/order-already-delivered', title: 'Order already delivered', status: 409,
-        detail: 'La orden RF34567890 ya fue entregada al cliente y no puede cancelarse', code: 'ORDER_ALREADY_DELIVERED',
+        type: 'https://rentafacil.ec/errors/already-delivered', title: 'Cancelacion No Permitida', status: 409,
+        detail: 'El vehiculo ya fue retirado en mostrador o el alquiler ya comenzo; no se puede cancelar.', code: 'ORDER_ALREADY_DELIVERED',
       });
     }
     expect(v2.cancelar).not.toHaveBeenCalled();

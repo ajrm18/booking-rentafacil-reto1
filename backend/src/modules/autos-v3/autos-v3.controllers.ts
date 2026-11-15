@@ -13,7 +13,7 @@ import { authV2De, Roles } from '../autos-v2/v2-auth.guard';
 import { origenDe } from '../clientes/clientes.controller';
 import { HealthV3Service } from './health-v3.service';
 import { CtxV3, ReservasV3Service } from './reservas-v3.service';
-import { aV3, conStockV3 } from './v3';
+import { aV3, conRangoV3, conStockV3 } from './v3';
 
 /**
  * Controladores de backend/contracts/autos-openapi-v3.yaml (v3.0.0) bajo /api/v3, fuera del
@@ -170,11 +170,14 @@ export class CatalogoV3Controller {
     return conStockV3(await this.catalogo.listar(q ?? {}, { porRango: true }));
   }
 
-  /** Excluye solo los autos con una reserva cuyo rango se cruza con pickup_date..dropoff_date. */
+  /**
+   * Devuelve TODOS los autos publicables. Con pickup_date..dropoff_date cada uno trae
+   * disponible_en_rango / motivo_no_disponible / proxima_fecha_disponible (nunca se excluye por reservas).
+   */
   @Post('search')
   @HttpCode(200)
   async buscar(@Body() body: any) {
-    return conStockV3(await this.catalogo.buscar(body, { porRango: true }));
+    return conRangoV3(conStockV3(await this.catalogo.buscar(body, { porRango: true })));
   }
 
   /** GET /api/v3/autos/{id}/disponibilidad?pickup_date=YYYY-MM-DD&dropoff_date=YYYY-MM-DD */

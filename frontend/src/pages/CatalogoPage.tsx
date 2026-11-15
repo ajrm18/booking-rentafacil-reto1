@@ -1,23 +1,25 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { catalog } from '../api';
-import { autosV2, FRANJAS_30_MIN } from '../api/clientV2';
+import { FRANJAS_30_MIN } from '../api/clientV2';
+import { autosV3 } from '../api/clientV3';
 import type { Depot, VehicleDetail } from '../types';
-import type { AutoVehiculoCardV2 } from '../types/v2';
+import type { AutoVehiculoCardV3 } from '../types/v2';
 import VehiculoCard from '../components/VehiculoCard';
 import FechaError from '../components/FechaError';
 import { diasEntre, enDias, hayErrores, hoy, validarFechas } from '../utils/reservas';
 import { CATEGORIAS_V2, useFranjaVigente } from '../utils/v2';
 
 /**
- * Catálogo sobre POST /api/v2/autos/search (franjas de 30 min, exclusión de autos en limpieza).
- * Las fichas (fotos, specs) siguen saliendo de /api/v1/details.
+ * Catálogo sobre POST /api/v3/autos/search (franjas de 30 min, bloqueo por RANGO de fechas).
+ * Se muestran TODOS los autos: los reservados en las fechas elegidas salen con badge rojo y el
+ * botón Reservar deshabilitado (Ajuste final 1). Las fichas (fotos, specs) salen de /api/v1/details.
  */
 export default function CatalogoPage() {
   const [params, setParams] = useSearchParams();
   const [depots, setDepots] = useState<Depot[]>([]);
   const [detalles, setDetalles] = useState<Record<string, VehicleDetail>>({});
-  const [resultados, setResultados] = useState<AutoVehiculoCardV2[]>([]);
+  const [resultados, setResultados] = useState<AutoVehiculoCardV3[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -50,11 +52,13 @@ export default function CatalogoPage() {
     try {
       // El contrato exige pickup_location: "Cualquier ciudad" consulta cada ciudad con agencias
       const destinos = ciudad ? [ciudad] : ciudades;
-      const respuestas = await Promise.all(destinos.map((c) => autosV2.buscar({
+      const respuestas = await Promise.all(destinos.map((c) => autosV3.buscar({
         pickup_location: c, pickup_date: ini, pickup_time: horaIni, dropoff_date: fin, dropoff_time: horaFin,
         category: categoria, transmission: transmision,
       })));
-      setResultados(respuestas.flatMap((r) => r.data).sort((a, b) => a.precio_total - b.precio_total));
+      // Disponibles primero, luego por precio total
+      setResultados(respuestas.flatMap((r) => r.data).sort((a, b) =>
+        Number(a.disponible_en_rango === false) - Number(b.disponible_en_rango === false) || a.precio_total - b.precio_total));
     } catch (e: any) {
       setError(e?.message || 'Error en la búsqueda');
       setResultados([]);
@@ -151,17 +155,20 @@ export default function CatalogoPage() {
         <div className="text-muted text-center" style={{ padding: '2rem' }}>Buscando...</div>
       ) : resultados.length === 0 ? (
         <div className="card"><div className="card-body text-center text-muted">
-          No hay vehículos disponibles con esos filtros. Los vehículos recién devueltos vuelven a la oferta tras 2 horas de limpieza.
+          No hay vehículos con esos filtros. Los vehículos recién devueltos vuelven a la oferta tras 2 horas de limpieza.
         </div></div>
       ) : (
         <>
-          <div className="text-muted mb-2"><b style={{ color: 'var(--text)' }}>{resultados.length}</b> vehículos disponibles &middot; {dias} {dias === 1 ? 'día' : 'días'}</div>
+          <div className="text-muted mb-2">
+            <b style={{ color: 'var(--text)' }}>{resultados.filter((r) => r.disponible_en_rango !== false).length}</b> de {resultados.length} vehículos disponibles en esas fechas &middot; {dias} {dias === 1 ? 'día' : 'días'}
+          </div>
           <div className="grid">
             {resultados.map((r) => {
               const d = detalles[r.vehicle_id];
               if (!d) return null;
               return (
                 <VehiculoCard key={r.vehicle_id} vehiculo={d} precioTotal={r.precio_total} dias={dias}
+                  disponibilidad={{ disponible: r.disponible_en_rango !== false, motivo: r.motivo_no_disponible, proxima: r.proxima_fecha_disponible }}
                   extraQuery={`ini=${ini}&fin=${fin}&hIni=${encodeURIComponent(horaIni)}&hFin=${encodeURIComponent(horaFin)}`} />
               );
             })}

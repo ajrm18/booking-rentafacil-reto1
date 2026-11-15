@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { API_V3, uuidv4 } from './client';
+import type { AutoOrderResponseV2, CreateAutoOrderRequestV2, SearchAutosRequestV2, SearchAutosResponseV3 } from '../types/v2';
 
 /**
  * Cliente de /api/v3 (contrato v3.0.0 + requerimiento v3.1): clientes cross-platform, buscador
@@ -93,6 +94,29 @@ export const clientesV3 = {
 export const vehiculosV3 = {
   opciones: () => apiV3.get<{ depots: { depot_id: number; name: string; city: string }[]; suppliers: { supplier_id: number; name: string }[] }>('/admin/vehicles/opciones').then((r) => r.data),
   crear: (body: Record<string, any>) => apiV3.post<any>('/admin/vehicles', body).then((r) => r.data),
+};
+
+/**
+ * Catalogo y reservas del cliente sobre /api/v3 (bloqueo por RANGO de fechas): un auto reservado
+ * del 12 al 13 sigue apareciendo y reservable para otras fechas (Ajuste final 1).
+ */
+export const autosV3 = {
+  buscar: (req: SearchAutosRequestV2) => apiV3.post<SearchAutosResponseV3>('/autos/search', req).then((r) => r.data),
+};
+
+export interface RespuestaCancelacionV3 {
+  order_id: string; pnr: string; status: 'CANCELLED'; auto_id: string;
+  refund: { refund_id: string; amount: number; currency: string; percentage: number; status: string; message?: string };
+  inventory_restoration: { status: string; vehicle_id: string; new_state: string | null; message?: string };
+  message: string;
+}
+
+export const ordenesV3 = {
+  crear: (body: CreateAutoOrderRequestV2, clave?: string) =>
+    apiV3.post<AutoOrderResponseV2>('/autos/orders/create', body, conClave(clave)).then((r) => r.data),
+  /** Idempotency-Key opcional en v3; se envia una por intento. 409 CANCELLATION_WINDOW_EXPIRED / ORDER_ALREADY_DELIVERED. */
+  cancelar: (ref: string, motivo?: string) =>
+    apiV3.post<RespuestaCancelacionV3>(`/autos/orders/${ref}/cancel`, { reason: motivo, solicitante: 'CLIENTE' }, conClave()).then((r) => r.data),
 };
 
 export const saludV3 = {

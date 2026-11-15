@@ -228,21 +228,80 @@ export class ReservasV3Service {
    *  - 409 ORDER_ALREADY_DELIVERED si la orden ya tiene check-in de entrega (Ajuste 7).
    *  - Respuesta con pickup_date / dropoff_date (Ajuste 3).
    */
-  async cancelar(ref: string, body: any, ctx: CtxV3) {
+  async cancelar(ref: string, body: any, ctx: CtxV3, ahora = new Date()) {
     const o = await this.v2.buscarOrden(ref, ctx.auth);
-    if (o.checkin_entrega_at && o.status !== 'CANCELLED') {
+    // b) ya retirado en mostrador / alquiler en curso o terminado -> 409
+    if (o.status !== 'CANCELLED' && (o.checkin_entrega_at || o.checkin_devolucion_at || o.returned_at)) {
       log.warn('RESERVAS', `POST /orders/${o.locator}/cancel -> 409 ORDER_ALREADY_DELIVERED`);
       throw new HttpException({
-        type: 'https://rentafacil.ec/errors/order-already-delivered',
-        title: 'Order already delivered',
+        type: 'https://rentafacil.ec/errors/already-delivered',
+        title: 'Cancelacion No Permitida',
         status: 409,
-        detail: `La orden ${o.locator} ya fue entregada al cliente y no puede cancelarse`,
+        detail: 'El vehiculo ya fue retirado en mostrador o el alquiler ya comenzo; no se puede cancelar.',
         code: 'ORDER_ALREADY_DELIVERED',
+      }, 409);
+    }
+    // d) ya cancelada -> 200 con el estado actual (sin duplicar reembolso ni tocar stock)
+    if (o.status === 'CANCELLED') {
+      log.info('RESERVAS', `POST /orders/${o.locator}/cancel -> 200 (ya estaba CANCELLED)`);
+      return aV3(conFechasV3(respuestaCancelacion(o), o));
+    }
+    // c) regla de mostrador: reembolso 100 % solo con >= 24 h antes de pickup_date + pickup_time
+    const ventana = ventanaCancelacion(o, ahora);
+    if (!ventana.permitido) {
+      log.warn('RESERVAS', `POST /orders/${o.locator}/cancel -> 409 CANCELLATION_WINDOW_EXPIRED`, { horas_restantes: ventana.horas_restantes });
+      throw new HttpException({
+        type: 'https://rentafacil.ec/errors/outside-cancellation-window',
+        title: 'Cancelacion Fuera de Plazo',
+        status: 409,
+        detail: 'La cancelacion y reembolso solo estan permitidos con al menos 24 horas de anticipacion a la fecha y hora de recogida.',
+        code: 'CANCELLATION_WINDOW_EXPIRED',
+        pickup_datetime: ventana.pickup_datetime,
+        horas_restantes: ventana.horas_restantes,
       }, 409);
     }
     const idempotencyKey = ctx.idempotencyKey || claveCancelacionDerivada(o.locator);
     const r = await this.v2.cancelar(o.order_id, body, { ...ctx, idempotencyKey }, { porRango: true });
     log.info('RESERVAS', `POST /orders/${o.locator}/cancel -> 200 CANCELLED`, { idempotency: ctx.idempotencyKey ? 'header' : 'derivada(pnr+fecha)' });
-    return aV3(conFechasV3({ ...r, vehicle_id: o.vehicle_id }, o));
+    return aV3(conFechasV3({
+      ...r,
+      vehicle_id: o.vehicle_id,
+      refund: { ...(r.refund ?? {}), message: MENSAJE_REEMBOLSO },
+      inventory_restoration: {
+        ...(r.inventory_restoration ?? {}),
+        status: 'RESTORED', vehicle_id: o.vehicle_id, new_state: 'DISPONIBLE', message: MENSAJE_RESTITUCION,
+      },
+    }, o));
   }
+}
+
+const MENSAJE_REEMBOLSO = 'Reembolso total de renta procesado sin penalizacion (Saga Pattern).';
+const MENSAJE_RESTITUCION = 'Vehiculo reincorporado a flota disponible para renta.';
+
+/** Estructura canonica de cancelacion a partir de una orden ya CANCELLED (reintentos). */
+export function respuestaCancelacion(o: Order) {
+  return {
+    order_id: o.order_id,
+    pnr: o.locator,
+    status: 'CANCELLED',
+    auto_id: o.vehicle_id,
+    vehicle_id: o.vehicle_id,
+    refund: {
+      refund_id: o.refund_id, amount: Number(o.total_price), currency: o.currency ?? 'USD', percentage: 100, status: 'PROCESSED',
+      message: MENSAJE_REEMBOLSO,
+    },
+    inventory_restoration: { status: 'RESTORED', vehicle_id: o.vehicle_id, new_state: 'DISPONIBLE', message: MENSAJE_RESTITUCION },
+    cancelled_at: o.cancelled_at ? new Date(o.cancelled_at).toISOString() : null,
+    message: 'Orden de renta cancelada exitosamente. Vehículo liberado y reembolso procesado.',
+  };
+}
+
+export const HORAS_MINIMAS_CANCELACION = 24;
+
+/** Horas que faltan para la recogida (pickup_date + pickup_time de route_details) y si aun se puede cancelar. */
+export function ventanaCancelacion(o: Pick<Order, 'route_details'>, ahora = new Date()) {
+  const pickup = Date.parse(o.route_details?.pickup?.datetime);
+  if (isNaN(pickup)) return { permitido: true, pickup_datetime: null as string | null, horas_restantes: null as number | null };
+  const horas = Math.round(((pickup - ahora.getTime()) / 3_600_000) * 100) / 100;
+  return { permitido: horas >= HORAS_MINIMAS_CANCELACION, pickup_datetime: new Date(pickup).toISOString(), horas_restantes: horas };
 }

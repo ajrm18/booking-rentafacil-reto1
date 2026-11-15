@@ -229,6 +229,7 @@ select.form-control { appearance: none; background-image: url("data:image/svg+xm
 .badge-warning { background: var(--warning-bg); color: var(--warning); }
 .badge-danger { background: var(--danger-bg); color: var(--danger); }
 .badge-muted { background: var(--surface-2); color: var(--text-muted); }
+.badge-info { background: #dbeafe; color: #1d4ed8; }
 
 /* Table */
 .table-wrapper {
@@ -269,6 +270,7 @@ select.form-control { appearance: none; background-image: url("data:image/svg+xm
 .alert-danger { background: var(--danger-bg); color: var(--danger); border: 1px solid var(--danger-border); }
 .alert-success { background: var(--success-bg); color: var(--success); border: 1px solid var(--success-border); }
 .alert-info { background: var(--brand-light); color: var(--brand-ink); border: 1px solid var(--brand-border); }
+.alert-warning { background: var(--warning-bg); color: var(--warning); border: 1px solid #fde68a; }
 
 /* Eyebrow / etiquetas de seccion */
 .eyebrow {

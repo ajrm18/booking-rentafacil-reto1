@@ -16,6 +16,7 @@
     "test": "jest --runInBand",
     "test:unit": "jest --runInBand --selectProjects unit",
     "test:e2e": "jest --runInBand --selectProjects e2e",
+    "test:kappa": "node scripts/run-kappa-tests.mjs",
     "validate:contracts": "node scripts/validate-contracts.mjs",
     "build:contrato-v2": "node scripts/build-contrato-propio-v2.mjs",
     "migrate:supabase": "ts-node -r tsconfig-paths/register scripts/migrate-to-supabase.ts",

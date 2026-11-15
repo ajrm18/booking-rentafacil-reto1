@@ -74,6 +74,65 @@ export function ordenCruzaRango(o: Pick<Order, 'status' | 'checkin_devolucion_at
   return rangosSeCruzan(r.pickup_date, r.dropoff_date, desde, hasta);
 }
 
+/** YYYY-MM-DD + n dias (calendario UTC). */
+export function sumarDias(fecha: string, n: number): string {
+  const d = new Date(`${fecha}T00:00:00.000Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+
+export interface DisponibilidadEnRango {
+  disponible_en_rango: boolean | null;
+  motivo_no_disponible: string | null;
+  proxima_fecha_disponible: string | null;
+}
+
+/**
+ * Ajuste final 1: disponibilidad de UN vehiculo para [desde, hasta] segun sus ordenes activas.
+ * El auto nunca se oculta; si alguna reserva CONFIRMED/ENTREGADO se cruza (a1 <= b2 AND b1 <= a2)
+ * se marca disponible_en_rango=false con el motivo y la primera fecha desde la que hay una ventana
+ * libre de la misma duracion.
+ */
+export function disponibilidadEnRango(
+  ordenes: Pick<Order, 'status' | 'checkin_devolucion_at' | 'returned_at' | 'route_details'>[], desde: string, hasta: string,
+): DisponibilidadEnRango {
+  const activas = ordenes.filter(bloqueaRango).map(rangoDeOrden);
+  const choque = activas.filter((r) => !r.pickup_date || !r.dropoff_date || rangosSeCruzan(r.pickup_date, r.dropoff_date, desde, hasta))
+    .sort((a, b) => String(a.pickup_date).localeCompare(String(b.pickup_date)));
+  if (!choque.length) return { disponible_en_rango: true, motivo_no_disponible: null, proxima_fecha_disponible: null };
+  const primero = choque[0];
+  if (!primero.pickup_date || !primero.dropoff_date) {
+    return { disponible_en_rango: false, motivo_no_disponible: 'Reservado en las fechas seleccionadas', proxima_fecha_disponible: null };
+  }
+  const dias = Math.max(0, Math.round((Date.parse(hasta) - Date.parse(desde)) / 86_400_000));
+  let candidato = desde;
+  for (let i = 0; i <= activas.length; i++) {
+    const fin = sumarDias(candidato, dias);
+    const r = activas.find((x) => !x.pickup_date || !x.dropoff_date || rangosSeCruzan(x.pickup_date, x.dropoff_date, candidato, fin));
+    if (!r) break;
+    if (!r.dropoff_date) { candidato = ''; break; }
+    candidato = sumarDias(r.dropoff_date, 1);
+  }
+  return {
+    disponible_en_rango: false,
+    motivo_no_disponible: `Reservado del ${primero.pickup_date} al ${primero.dropoff_date}`,
+    proxima_fecha_disponible: candidato || null,
+  };
+}
+
+/**
+ * Busqueda v3 con fechas: las tarjetas con disponible_en_rango=false se publican como RESERVADO
+ * con stock 0 (el auto sigue en la lista; el Booking no debe ofrecerlo para ese rango).
+ */
+export function conRangoV3<T>(obj: T): T {
+  const r: any = obj;
+  if (!r || !Array.isArray(r.data)) return obj;
+  r.data = r.data.map((c: any) => (c?.disponible_en_rango === false
+    ? { ...c, estado: 'RESERVADO', status: 'RESERVADO', stock: 0, available_units: 0 }
+    : c));
+  return r;
+}
+
 // ═══════════════════════════════════════════════════════════════════════════
 //  Respuestas de ordenes v3 (Ajustes 3 y 5)
 // ═══════════════════════════════════════════════════════════════════════════

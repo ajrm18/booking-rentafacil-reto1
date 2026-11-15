@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ordenesV2 } from '../api/clientV2';
+import { ordenesV3, type RespuestaCancelacionV3 } from '../api/clientV3';
 import type { AutoOrderResponseV2 } from '../types/v2';
 import { fechaCorta } from '../utils/reservas';
 import { estadoOrdenV2 } from '../utils/v2';
@@ -9,7 +10,25 @@ import FasesCheckin from '../components/FasesCheckin';
 import VoucherQR from '../components/VoucherQR';
 import FechaError from '../components/FechaError';
 
-/** Mis reservas sobre GET /api/v2/autos/orders: fases de check-in, check-in digital, voucher QR y cancelación Saga. */
+/** Estados en los que la renta todavia no se retiro y se puede cancelar (v2 + vocabulario v3). */
+const CANCELABLES = ['CONFIRMED', 'CHECKIN_COMPLETED', 'RESERVADO', 'CONFIRMADO'];
+const ENTREGADOS = ['ENTREGADO', 'CONFIRMADO_ASISTIDO', 'PICKED_UP', 'CHECKED_IN'];
+const HORAS_MINIMAS_CANCELACION = 24;
+
+type EstadoCancelacion = 'CANCELABLE' | 'FUERA_DE_PLAZO' | 'ENTREGADO' | 'CANCELADA' | 'NO_APLICA';
+
+/** Misma regla que POST /api/v3/autos/orders/{id}/cancel: >= 24 h antes de pickup_date + pickup_time y sin retiro. */
+function estadoCancelacion(r: AutoOrderResponseV2, ahora = Date.now()): EstadoCancelacion {
+  const status = String(r.status);
+  if (status === 'CANCELLED') return 'CANCELADA';
+  if (ENTREGADOS.includes(status) || r.checkins?.entrega?.completado) return 'ENTREGADO';
+  if (!CANCELABLES.includes(status)) return 'NO_APLICA';
+  const pickup = Date.parse(r.recogida?.fecha_hora ?? '');
+  if (!isNaN(pickup) && (pickup - ahora) / 3_600_000 < HORAS_MINIMAS_CANCELACION) return 'FUERA_DE_PLAZO';
+  return 'CANCELABLE';
+}
+
+/** Mis reservas: fases de check-in, check-in digital, voucher QR y cancelación Saga por /api/v3 (plazo 24 h). */
 export default function MisReservasPage() {
   const [lista, setLista] = useState<AutoOrderResponseV2[]>([]);
   const [loading, setLoading] = useState(true);
@@ -18,6 +37,9 @@ export default function MisReservasPage() {
   const [checkin, setCheckin] = useState<AutoOrderResponseV2 | null>(null);
   const [cancelar, setCancelar] = useState<AutoOrderResponseV2 | null>(null);
   const [voucher, setVoucher] = useState<AutoOrderResponseV2 | null>(null);
+  const [exito, setExito] = useState<RespuestaCancelacionV3 | null>(null);
+  const [toast, setToast] = useState('');
+  useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(''), 6000); return () => clearTimeout(t); }, [toast]);
 
   const cargar = () => {
     setLoading(true);
@@ -47,7 +69,7 @@ export default function MisReservasPage() {
           {lista.map((r) => {
             const est = estadoOrdenV2(r);
             const puedeCheckin = r.status === 'CONFIRMED';
-            const puedeCancelar = r.status === 'CONFIRMED' || r.status === 'CHECKIN_COMPLETED';
+            const cancelacion = estadoCancelacion(r);
             return (
               <div key={r.order_id} className="card">
                 <div className="card-body">
@@ -65,6 +87,17 @@ export default function MisReservasPage() {
                     <div><b>Total:</b> ${Number(r.total_price.total).toFixed(2)} {r.total_price.currency} · cobertura {r.tipo_cobertura === 'TOTAL' ? 'total' : 'básica'}</div>
                     {r.refund && <div><b>Reembolso:</b> {r.refund.refund_id} (100 %, ${Number(r.refund.amount).toFixed(2)})</div>}
                   </div>
+                  {cancelacion === 'FUERA_DE_PLAZO' && (
+                    <div className="alert alert-warning mt-2" role="note" style={{ marginBottom: 0 }}>
+                      Cancelacion no disponible (menos de 24h antes del retiro del vehiculo). La politica de cancelacion gratuita aplica hasta 24h antes.
+                    </div>
+                  )}
+                  {cancelacion === 'ENTREGADO' && (
+                    <div className="mt-2"><span className="badge badge-info">Vehiculo entregado / Alquiler en curso (No cancelable)</span></div>
+                  )}
+                  {cancelacion === 'CANCELADA' && (
+                    <div className="mt-2"><span className="badge badge-muted">Reserva cancelada{r.refund?.refund_id || r.reembolso_id ? ` · ${r.refund?.refund_id ?? r.reembolso_id}` : ''}</span></div>
+                  )}
                   {r.status !== 'CANCELLED' && <FasesCheckin orden={r} />}
                   <div className="flex mt-2" style={{ gap: '0.5rem', flexWrap: 'wrap' }}>
                     <Link to={`/reserva/${r.order_id}`} className="btn btn-outline btn-sm">Ver</Link>
@@ -72,7 +105,7 @@ export default function MisReservasPage() {
                       <button className="btn btn-outline btn-sm" onClick={() => setVoucher(r)}>Voucher QR</button>
                     )}
                     {puedeCheckin && <button className="btn btn-primary btn-sm" onClick={() => setCheckin(r)}>Check-in digital</button>}
-                    {puedeCancelar && <button className="btn btn-danger btn-sm" onClick={() => setCancelar(r)}>Cancelar</button>}
+                    {cancelacion === 'CANCELABLE' && <button className="btn btn-danger btn-sm" onClick={() => setCancelar(r)}>Cancelar Renta</button>}
                   </div>
                 </div>
               </div>
@@ -87,7 +120,15 @@ export default function MisReservasPage() {
       )}
       {cancelar && (
         <CancelarModal orden={cancelar} onClose={() => setCancelar(null)}
-          onListo={(r) => { setCancelar(null); setAviso(`Reserva ${r.pnr} cancelada. Reembolso ${r.refund.refund_id} del 100 % ($${Number(r.refund.amount).toFixed(2)}).`); cargar(); }} />
+          onListo={(r) => { setCancelar(null); setExito(r); }}
+          onError={(msg) => { setCancelar(null); setToast(msg); cargar(); }} />
+      )}
+      {exito && <CancelacionExitosaModal r={exito} onClose={() => { setExito(null); cargar(); }} />}
+      {toast && (
+        <div role="alert" className="alert" style={{
+          position: 'fixed', right: 16, bottom: 16, zIndex: 60, maxWidth: 'min(420px, calc(100vw - 32px))', boxShadow: 'var(--shadow-lg)',
+          background: '#dc2626', color: '#fff', border: '1px solid #b91c1c',
+        }}>{toast}</div>
       )}
       {voucher && (
         <Modal titulo={`Voucher ${voucher.pnr}`} onClose={() => setVoucher(null)} ancho={380}>
@@ -153,28 +194,56 @@ function CheckinDigitalModal({ orden, onClose, onListo }: { orden: AutoOrderResp
   );
 }
 
-function CancelarModal({ orden, onClose, onListo }: { orden: AutoOrderResponseV2; onClose: () => void; onListo: (r: any) => void }) {
-  const [motivo, setMotivo] = useState('');
+const TOAST_CANCELACION: Record<string, string> = {
+  CANCELLATION_WINDOW_EXPIRED: 'No se puede cancelar: faltan menos de 24h para el retiro.',
+  ORDER_ALREADY_DELIVERED: 'No se puede cancelar: el vehiculo ya fue entregado.',
+};
+
+function CancelarModal({ orden, onClose, onListo, onError }: {
+  orden: AutoOrderResponseV2; onClose: () => void; onListo: (r: RespuestaCancelacionV3) => void; onError: (msg: string) => void;
+}) {
   const [guardando, setGuardando] = useState(false);
   const [err, setErr] = useState('');
   const confirmar = async () => {
     setGuardando(true); setErr('');
-    try { onListo(await ordenesV2.cancelar(orden.pnr, motivo.trim() || undefined)); }
-    catch (ex: any) { setErr(ex?.message || 'No se pudo cancelar'); }
+    try { onListo(await ordenesV3.cancelar(orden.pnr)); }
+    catch (ex: any) {
+      const toast = TOAST_CANCELACION[ex?.response?.data?.code ?? ex?.code];
+      if (toast) onError(toast); else setErr(ex?.message || 'No se pudo cancelar');
+    }
     finally { setGuardando(false); }
   };
   return (
-    <Modal titulo={`Cancelar ${orden.pnr}`} onClose={onClose} bloqueado={guardando}>
-      <p>¿Cancelar la reserva del <b>{orden.vehiculo.marca} {orden.vehiculo.modelo}</b>? Se reembolsa el <b>100 %</b> (${Number(orden.total_price.total).toFixed(2)}).</p>
-      <div className="form-group">
-        <label className="form-label" htmlFor="cancel-motivo">Motivo (opcional)</label>
-        <input id="cancel-motivo" className="form-control" maxLength={300} value={motivo} onChange={(e) => setMotivo(e.target.value)} />
-      </div>
+    <Modal titulo={`Cancelar renta ${orden.pnr}`} onClose={onClose} bloqueado={guardando}>
+      <p>
+        Esta accion anulara tu reserva y liberara el vehiculo para otros usuarios. Se procesara un reembolso del 100%
+        (<b>${Number(orden.total_price.total).toFixed(2)}</b>). Esta accion no se puede deshacer. Deseas continuar?
+      </p>
       {err && <div className="alert alert-danger">{err}</div>}
       <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'flex-end' }}>
-        <button className="btn btn-outline" onClick={onClose} disabled={guardando}>Volver</button>
-        <button className="btn btn-danger" onClick={confirmar} disabled={guardando}>{guardando ? 'Cancelando…' : 'Cancelar reserva'}</button>
+        <button className="btn" onClick={onClose} disabled={guardando} style={{ background: '#6b7280', color: '#fff' }}>Volver</button>
+        <button className="btn btn-danger" onClick={confirmar} disabled={guardando}>{guardando ? 'Cancelando…' : 'Confirmar Cancelacion'}</button>
       </div>
+    </Modal>
+  );
+}
+
+function CancelacionExitosaModal({ r, onClose }: { r: RespuestaCancelacionV3; onClose: () => void }) {
+  return (
+    <Modal titulo="Cancelacion y Reembolso Exitosos" onClose={onClose} ancho={440}>
+      <div style={{ textAlign: 'center', margin: '0.25rem 0 1rem' }}>
+        <span aria-hidden="true" style={{
+          display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 72, height: 72, borderRadius: '50%',
+          background: '#16a34a', color: '#fff', fontSize: '2.2rem', fontWeight: 700,
+        }}>✓</span>
+      </div>
+      <dl style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '0.4rem 0.75rem', margin: '0 0 0.75rem', fontSize: '0.92rem' }}>
+        <dt style={{ fontWeight: 700 }}>Codigo de Reembolso</dt><dd style={{ margin: 0 }}><code>{r.refund.refund_id}</code></dd>
+        <dt style={{ fontWeight: 700 }}>Monto Reembolsado</dt><dd style={{ margin: 0 }}>${Number(r.refund.amount).toFixed(2)} ({r.refund.percentage ?? 100}%)</dd>
+        <dt style={{ fontWeight: 700 }}>Inventario</dt><dd style={{ margin: 0 }}>Vehiculo liberado a {r.inventory_restoration?.new_state ?? 'DISPONIBLE'}</dd>
+      </dl>
+      <p className="text-muted" style={{ fontSize: '0.88rem' }}>{r.message}</p>
+      <button className="btn btn-primary btn-block" onClick={onClose}>Cerrar</button>
     </Modal>
   );
 }

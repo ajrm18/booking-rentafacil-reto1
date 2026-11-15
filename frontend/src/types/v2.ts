@@ -40,6 +40,17 @@ export interface SearchAutosResponseV2 {
   data: AutoVehiculoCardV2[];
 }
 
+/** POST /api/v3/autos/search: TODOS los autos; con fechas cada uno indica si esta libre en ese rango. */
+export interface AutoVehiculoCardV3 extends AutoVehiculoCardV2 {
+  disponible_en_rango: boolean | null;
+  motivo_no_disponible: string | null;
+  proxima_fecha_disponible: string | null;
+}
+
+export interface SearchAutosResponseV3 extends Omit<SearchAutosResponseV2, 'data'> {
+  data: AutoVehiculoCardV3[];
+}
+
 export interface CoberturaOpcion {
   tipo: TipoCobertura;
   nombre: string;

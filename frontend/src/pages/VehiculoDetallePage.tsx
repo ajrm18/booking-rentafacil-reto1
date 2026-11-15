@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { account, catalog } from '../api';
-import { autosV2, FRANJAS_30_MIN, ordenesV2, uuidv4 } from '../api/clientV2';
+import { autosV2, FRANJAS_30_MIN, uuidv4 } from '../api/clientV2';
+import { ordenesV3 } from '../api/clientV3';
 import { filtrarDigitos, filtrarEmail, filtrarNombre, filtrarTelefono, msgEmail, msgNombre, msgTelefono, sinErrores } from '../utils/validaciones';
 import type { VehicleDetail } from '../types';
 import type { CoberturaOpcion, TipoCobertura } from '../types/v2';
@@ -144,7 +145,8 @@ export default function VehiculoDetallePage() {
     if (!v) return;
     setStep('creating');
     try {
-      const orden = await ordenesV2.crear({
+      // /api/v3: bloquea solo el rango reservado (el auto sigue reservable en otras fechas)
+      const orden = await ordenesV3.crear({
         vehicle_id: v.vehicle_id,
         pickup_date: ini, dropoff_date: fin, hora_recogida: horaIni, hora_devolucion: horaFin,
         tipo_cobertura: cobertura,

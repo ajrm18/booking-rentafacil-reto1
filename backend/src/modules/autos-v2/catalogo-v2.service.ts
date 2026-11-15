@@ -12,7 +12,7 @@ import {
   resolverCiudad, transmisionInterna,
 } from './reglas';
 import { aVehiculoCard } from './v2.mapper';
-import { bloqueaRango, ordenCruzaRango, rangoDeOrden } from '../autos-v3/v3';
+import { bloqueaRango, disponibilidadEnRango, ordenCruzaRango, rangoDeOrden } from '../autos-v3/v3';
 
 /**
  * porRango (solo /api/v3, Ajuste 2): el vehiculo se bloquea por rango de fechas que se cruzan con
@@ -39,7 +39,8 @@ export class CatalogoV2Service {
 
   /** GET /autos: solo vehiculos DISPONIBLE (excluye RESERVADO, ENTREGADO, EN_MANTENIMIENTO y EN_LIMPIEZA). */
   async listar(q: { category?: string; transmission?: string; limit?: string }, opciones: OpcionesCatalogo = {}) {
-    const limit = this.limite(q.limit, 10);
+    // v3 (Ajuste final 1): sin ?limit se devuelve TODA la flota publicable (antes cortaba en 10)
+    const limit = this.limite(q.limit, opciones.porRango ? 500 : 10);
     await this.inventario.liberarCooldownsVencidos();
     const qb = opciones.porRango ? this.publicables() : this.disponibles();
     this.filtros(qb, q.category, q.transmission);
@@ -50,6 +51,9 @@ export class CatalogoV2Service {
   /** POST /autos/search con franjas de 30 min, control etario y exclusion por cooldown. */
   async buscar(body: any, opciones: OpcionesCatalogo = {}) {
     if (!body || typeof body !== 'object') throw invalido([{ name: 'body', reason: 'Se esperaba un objeto JSON' }]);
+    const vacio = (k: string) => body[k] === undefined || body[k] === null || body[k] === '';
+    // v3 (Ajuste final 1): sin pickup_date ni dropoff_date no hay filtro de disponibilidad -> toda la flota
+    if (opciones.porRango && vacio('pickup_date') && vacio('dropoff_date')) return this.buscarSinFechas(body);
     const faltantes = ['pickup_location', 'pickup_date', 'pickup_time', 'dropoff_date', 'dropoff_time']
       .filter((k) => body[k] === undefined || body[k] === null || body[k] === '');
     if (faltantes.length) throw invalido(faltantes.map((name) => ({ name, reason: 'Campo obligatorio' })));
@@ -68,13 +72,20 @@ export class CatalogoV2Service {
     else if (ciudad) qb.andWhere('LOWER(d.city) = LOWER(:ciudad)', { ciudad });
 
     const vehiculos = await qb.take(500).getMany();
-    const ocupados = opciones.porRango
-      ? await this.ocupadosEnRango(periodo.pickup_date, periodo.dropoff_date)
-      : await this.ocupados();
-    const data = vehiculos.filter((v) => !ocupados.has(v.vehicle_id)).map((v) => {
-      const p = calcularPrecio(Number(v.price_per_day), periodo.dias, 'BASICA', edad);
-      return aVehiculoCard(v, p.total);
-    });
+    const card = (v: Vehicle) => aVehiculoCard(v, calcularPrecio(Number(v.price_per_day), periodo.dias, 'BASICA', edad).total);
+    let data: Record<string, any>[];
+    if (opciones.porRango) {
+      // v3 (Ajuste final 1): ningun auto desaparece por tener reservas; se marca disponible_en_rango
+      const porVehiculo = new Map<string, Order[]>();
+      for (const o of await this.activas()) porVehiculo.set(o.vehicle_id, [...(porVehiculo.get(o.vehicle_id) ?? []), o]);
+      data = vehiculos.map((v) => ({
+        ...card(v),
+        ...disponibilidadEnRango(porVehiculo.get(v.vehicle_id) ?? [], periodo.pickup_date, periodo.dropoff_date),
+      }));
+    } else {
+      const ocupados = await this.ocupados();
+      data = vehiculos.filter((v) => !ocupados.has(v.vehicle_id)).map(card);
+    }
     const recargo = edad.recargo ? calcularPrecio(0, periodo.dias, 'BASICA', edad).recargo_edad : 0;
     return {
       request_id: `req-autos-${randomUUID().slice(0, 8)}`,
@@ -90,6 +101,35 @@ export class CatalogoV2Service {
         pickup_time: periodo.pickup_time,
         dropoff_time: periodo.dropoff_time,
         dias: periodo.dias,
+        ...(opciones.porRango && { total_disponibles_en_rango: data.filter((c) => c.disponible_en_rango).length }),
+      },
+      data,
+    };
+  }
+
+  /** POST /api/v3/autos/search sin fechas: toda la flota publicable (filtros opcionales de ciudad/categoria). */
+  private async buscarSinFechas(body: any) {
+    if (body.category && !CATEGORIAS.includes(String(body.category))) throw invalido([{ name: 'category', reason: `Debe ser uno de ${CATEGORIAS.join(', ')}` }]);
+    if (body.transmission && !TRANSMISIONES.includes(String(body.transmission))) throw invalido([{ name: 'transmission', reason: `Debe ser uno de ${TRANSMISIONES.join(', ')}` }]);
+    await this.inventario.liberarCooldownsVencidos();
+    const qb = this.publicables();
+    this.filtros(qb, body.category, body.transmission);
+    let ciudad: string | null | undefined;
+    if (body.pickup_location) {
+      const ciudades = (await this.depots.createQueryBuilder('d').select('DISTINCT d.city', 'city').where('d.active = true').getRawMany())
+        .map((r) => r.city as string);
+      ciudad = resolverCiudad(String(body.pickup_location), ciudades);
+      if (ciudad === null) qb.andWhere('1 = 0');
+      else if (ciudad) qb.andWhere('LOWER(d.city) = LOWER(:ciudad)', { ciudad });
+    }
+    const data = (await qb.take(500).getMany()).map((v) => ({
+      ...aVehiculoCard(v), disponible_en_rango: null, motivo_no_disponible: null, proxima_fecha_disponible: null,
+    }));
+    return {
+      request_id: `req-autos-${randomUUID().slice(0, 8)}`,
+      metadata: {
+        total_results: data.length, sin_fechas: true, pickup_location: body.pickup_location ?? null, ciudad_resuelta: ciudad ?? null,
+        pickup_date: null, dropoff_date: null, dias: null,
       },
       data,
     };

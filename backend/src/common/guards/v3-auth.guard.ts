@@ -5,7 +5,7 @@ import { Request } from 'express';
 import { log } from '../app-logger';
 import { problema } from '../../modules/autos-v2/problema';
 import { AuthV2, autenticarBearer, RolV2 } from '../../modules/autos-v2/v2-auth.guard';
-import { claveValidaV3 } from '../rentafacil-api-key';
+import { cabecerasRecibidas, claveValidaV3, credencialV3, DETALLE_MISSING_API_KEY } from '../rentafacil-api-key';
 
 const ROLES_KEY = 'rolesV2';
 const TOLERANTE_KEY = 'v3Tolerante';
@@ -42,18 +42,22 @@ export class V3AuthGuard implements CanActivate {
     return true;
   }
 
+  /** 1ro X-API-Key (si viene, decide); 2do JWT del panel; sin nada -> 401 MISSING_API_KEY claro. */
   private autenticar(req: Request, tolerante: boolean): AuthV2 {
-    const apiKey = String(req.headers['x-api-key'] ?? '').trim();
-    const bearer = String(req.headers['authorization'] ?? '').startsWith('Bearer ');
+    const { apiKey, jwt } = credencialV3(req);
+    const ruta = String(req.originalUrl ?? '').split('?')[0];
     if (apiKey) {
       if (claveValidaV3(apiKey)) return B2B;
-      throw problema(401, 'MISSING_API_KEY', 'X-API-Key missing or invalid', { title: 'Unauthorized', type: 'https://rentafacil.ec/errors/unauthorized' });
+      log.warn('AUTH', `${ruta} -> 401 MISSING_API_KEY X-API-Key invalida: ${apiKey.slice(0, 8)}...`);
+      throw problema(401, 'MISSING_API_KEY', DETALLE_MISSING_API_KEY, { title: 'Unauthorized', type: 'https://rentafacil.ec/errors/unauthorized' });
     }
-    if (bearer) return autenticarBearer(req, this.jwt);
+    if (jwt) return autenticarBearer(req, this.jwt);
     if (tolerante) {
-      log.info('AUTH', `${req.originalUrl.split('?')[0]} -> publico (sin credenciales)`);
+      log.info('AUTH', `${ruta} -> publico (sin credenciales)`);
       return B2B;
     }
-    return autenticarBearer(req, this.jwt); // lanza el 401 estandar
+    log.warn('AUTH', `${ruta} -> 401 MISSING_API_KEY sin X-API-Key ni JWT`);
+    log.warn('AUTH-DEBUG', `Headers recibidos: ${cabecerasRecibidas(req)}`);
+    throw problema(401, 'MISSING_API_KEY', DETALLE_MISSING_API_KEY, { title: 'Unauthorized', type: 'https://rentafacil.ec/errors/unauthorized' });
   }
 }

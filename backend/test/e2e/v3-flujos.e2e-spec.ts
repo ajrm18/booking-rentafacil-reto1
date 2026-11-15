@@ -330,8 +330,8 @@ describeDb('Reto 2 final /api/v3 (e2e)', () => {
       const r = await http.post(`/api/v3/autos/orders/${pnr}/cancel`).set(booking()).send({ reason: 'el cliente ya tiene el auto' });
       expect(r.status).toBe(409);
       expect(r.body).toMatchObject({
-        type: 'https://rentafacil.ec/errors/order-already-delivered', title: 'Order already delivered', status: 409,
-        detail: `La orden ${pnr} ya fue entregada al cliente y no puede cancelarse`, code: 'ORDER_ALREADY_DELIVERED',
+        type: 'https://rentafacil.ec/errors/already-delivered', title: 'Cancelacion No Permitida', status: 409,
+        detail: 'El vehiculo ya fue retirado en mostrador o el alquiler ya comenzo; no se puede cancelar.', code: 'ORDER_ALREADY_DELIVERED',
       });
       const o = await http.get(`/api/v3/autos/orders/${pnr}`).set(booking());
       expect(o.body).toMatchObject({ status: 'CONFIRMADO_ASISTIDO', pickup_date: fechaEc(2), dropoff_date: fechaEc(5) });
