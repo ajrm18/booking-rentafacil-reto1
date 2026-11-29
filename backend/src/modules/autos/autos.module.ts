@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { ThrottlerModule } from '@nestjs/throttler';
 import { CommonModule } from '../../common/common.module';
 import { IntegracionModule } from '../integracion/integracion.module';
 import { AutosService } from './autos.service';
@@ -31,6 +32,11 @@ import { User } from './entities/user.entity';
   imports: [
     CommonModule,
     IntegracionModule,
+    // D02: solo lo usa POST /api/v1/auth/token (LoginThrottlerGuard); no hay guard global, el Booking no se limita
+    ThrottlerModule.forRoot([
+      { name: 'auth', ttl: 60_000, limit: 10 },
+      { name: 'default', ttl: 60_000, limit: 100 },
+    ]),
     TypeOrmModule.forFeature([
       Depot, Supplier, Vehicle, VehicleImage,
       Hold, OrderPreview, Order, WebhookSubscription, User,

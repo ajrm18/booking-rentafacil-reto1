@@ -1,0 +1,195 @@
+SAST RAW OUTPUT - RentaFacil EC - 2026-11-28
+Herramientas: npm audit (npm 11.13.0), Semgrep 1.187.0 (venv local), ESLint 9.39.1 + eslint-plugin-security 3.0.1 (instalados en carpeta temporal, sin tocar package.json), Gitleaks 8.30.1 (binario verificado por SHA256), grep manual
+Secretos: gitleaks corrio con --redact; ningun valor de credencial aparece en este archivo.
+
+=================== 1.x npm-audit-backend.json ===================
+totales {"info":0,"low":3,"moderate":13,"high":14,"critical":0,"total":30}
+- MODERATE @angular-devkit/core 12.0.0-next.0 - 19.2.22 || 20.0.0-next.0 - 20.3.21 || 21.0.0-next.0 - 21.2.4 || 22.0.0-next.0 - 22.0.0-rc.3 (transitiva) fix: @nestjs/cli@12.0.15 MAJOR
+- MODERATE @angular-devkit/schematics 12.0.0-next.0 - 19.2.21 || 20.0.0-next.0 - 20.3.17 || 21.0.0-next.0 - 21.1.4 || 21.2.0-next.0 - 21.2.0-rc.2 (transitiva) fix: true
+- MODERATE @angular-devkit/schematics-cli 0.12.0-beta.0 - 19.2.21 || 20.0.0-next.0 - 20.3.17 || 21.0.0-next.0 - 21.1.4 || 21.2.0-next.0 - 21.2.0-rc.2 (transitiva) fix: true
+- HIGH @nestjs/cli 2.0.0-rc.1 - 11.0.16 || 12.0.0-alpha.0 - 12.0.0-alpha.9 (directa) fix: @nestjs/cli@12.0.15 MAJOR
+- MODERATE @nestjs/common 10.4.16 - 10.4.22 || 11.0.16 - 11.1.16 || 12.0.0-alpha.0 - 12.0.0-alpha.7 (directa) fix: true
+- HIGH @nestjs/config 1.1.6 - 4.0.3 (directa) fix: @nestjs/config@12.1.1 MAJOR
+- HIGH @nestjs/core <=11.1.17 (directa) fix: @nestjs/core@12.6.3 MAJOR
+     GHSA-36xv-jgw5-4q75 @nestjs/core Improperly Neutralizes Special Elements in Output Used by a Downstream Component ('Injection')
+- HIGH @nestjs/microservices <=11.2.4 (directa) fix: @nestjs/microservices@12.6.3 MAJOR
+     GHSA-hpwf-8g29-85qm Nest Affected by DoS via Recursive handleData in JsonSocket (TCP Transport) | GHSA-m8vh-jmq9-5rjg Nest: Remote process termination via a deeply nested microservice message pattern | GHSA-96h4-vgxj-gvm2 Nest: Unbounded memory growth in the NestJS TCP microservice transport
+- HIGH @nestjs/platform-express <=11.1.14 || 12.0.0-alpha.0 - 12.0.0-alpha.7 (directa) fix: @nestjs/platform-express@12.6.3 MAJOR
+- MODERATE @nestjs/schematics 8.0.0 - 11.0.9 (directa) fix: @nestjs/schematics@12.0.17 MAJOR
+- HIGH @nestjs/swagger <=11.2.6 || 12.0.0-alpha.0 - 12.0.0-alpha.2 (directa) fix: @nestjs/swagger@12.1.3 MAJOR
+- HIGH @nestjs/testing <=11.0.0-next.4 (directa) fix: @nestjs/testing@12.6.3 MAJOR
+- MODERATE @nestjs/typeorm 5.1.0 - 10.0.2 (directa) fix: @nestjs/typeorm@12.0.3 MAJOR
+- MODERATE ajv 7.0.0-alpha.0 - 8.17.1 (transitiva) fix: @nestjs/cli@12.0.15 MAJOR
+     GHSA-2g4f-4pwh-qvx6 ajv has ReDoS when using `$data` option
+- HIGH body-parser <=1.20.8 (transitiva) fix: @nestjs/platform-express@12.6.3 MAJOR
+     GHSA-v422-hmwv-36x6 body-parser vulnerable to denial of service when invalid limit value silently disables size enforcement | GHSA-27r3-jxmh-p828 body-parser vulnerable to Denial of Service via trailing bytes after a compressed request body
+- LOW external-editor >=1.1.1 (transitiva) fix: @nestjs/cli@12.0.15 MAJOR
+- MODERATE fast-uri 3.0.0 - 3.1.8 (transitiva) fix: true
+     GHSA-w74x-v6f9-j3xg fast-uri vulnerable to URI scheme spoofing via percent-encoded scheme decoding | GHSA-xhq7-xmqj-769h fast-uri vulnerable to improper path equivalence in relative reference normalization | GHSA-wjr9-j795-jxcr fast-uri vulnerable to host confusion via unchecked WHATWG host canonicalization | GHSA-333x-w4r6-6crp fast-uri vulnerable to scheme injection via an unescaped first-segment colon in suffix references
+- MODERATE file-type 13.0.0 - 21.3.1 (transitiva) fix: true
+     GHSA-5v7r-6r5c-r473 file-type affected by infinite loop in ASF parser on malformed input with zero-size sub-header | GHSA-j47w-4g3g-c36v file-type: ZIP Decompression Bomb DoS via [Content_Types].xml entry
+- HIGH glob 9.0.0 - 14.0.1 (transitiva) fix: @nestjs/cli@12.0.15 MAJOR
+     GHSA-5j98-mcp5-4vw2 glob CLI: Command injection via -c/--cmd executes matches with shell:true | GHSA-3g3m-2fjr-6pw4 Glob: AbortSignal cancellation bypass allows post-timeout filesystem traversal
+- LOW inquirer 3.0.0 - 8.2.6 || 9.0.0 - 9.3.7 (transitiva) fix: @nestjs/cli@12.0.15 MAJOR
+- HIGH js-yaml 4.0.0 - 4.3.1 (transitiva) fix: @nestjs/swagger@12.1.3 MAJOR
+     GHSA-mh29-5h37-fv8m js-yaml has prototype pollution in merge (<<) | GHSA-h67p-54hq-rp68 JS-YAML: Quadratic-complexity DoS in merge key handling via repeated aliases | GHSA-52cp-r559-cp3m js-yaml: YAML merge-key chains can force quadratic CPU consumption | GHSA-5p4m-2wfm-xmqj JS-YAML: Quadratic CPU consumption in !!omap resolution (3.x and 4.x) — CVE-2026-59870 fix not backported | GHSA-2883-xcg3-v3hh js-yaml: maxTotalMergeKeys does not limit CPU use for empty merge sources
+- HIGH lodash 4.0.0 - 4.17.23 (transitiva) fix: @nestjs/swagger@12.1.3 MAJOR
+     GHSA-r5fr-rjxr-66jc lodash vulnerable to Code Injection via `_.template` imports key names | GHSA-xxjr-mmjv-4gpg Lodash has Prototype Pollution Vulnerability in `_.unset`, `_.omit`, and `_.pullAt` functions
+- MODERATE minimatch 7.0.0 - 11.0.0 (transitiva) fix: @nestjs/cli@12.0.15 MAJOR
+     GHSA-g3hv-75wg-m249 minimatch has potential denial of service via globparts amplification
+- HIGH multer <=2.4.0 (transitiva) fix: @nestjs/platform-express@12.6.3 MAJOR
+     GHSA-xf7r-hgr6-v32p Multer vulnerable to Denial of Service via incomplete cleanup | GHSA-v52c-386h-88mc Multer vulnerable to Denial of Service via resource exhaustion | GHSA-5528-5vmv-3xc2 Multer Vulnerable to Denial of Service via Uncontrolled Recursion | GHSA-72gw-mp4g-v24j Multer vulnerable to Denial of Service via deeply nested field names | GHSA-3p4h-7m6x-2hcm Multer vulnerable to Denial of Service via incomplete cleanup of aborted uploads | GHSA-wc9g-mqfw-jrwm multer vulnerable to Denial of Service via crafted multipart field names | GHSA-qvfw-j98x-7q72 multer vulnerable to file size limit bypass via async fileFilter race condition | GHSA-535w-7cp7-47q4 multer vulnerable to Denial of Service via oversized array index in field names | GHSA-q7qp-rjg7-q26m multer vulnerable to Denial of Service via a pending asynchronous fileFilter after request teardown
+- HIGH picomatch 4.0.0 - 4.0.3 (transitiva) fix: @nestjs/cli@12.0.15 MAJOR
+     GHSA-3v7f-55p6-f55p Picomatch: Method Injection in POSIX Character Classes causes incorrect Glob Matching | GHSA-c2c7-rcm5-vvqj Picomatch has a ReDoS vulnerability via extglob quantifiers
+- MODERATE qs 2.2.5 - 6.16.0 (transitiva) fix: true
+     GHSA-q8mj-m7cp-5q26 qs has a remotely triggerable DoS: qs.stringify crashes with TypeError on null/undefined entries in comma-format arrays when encodeValuesOnly is set | GHSA-x5fp-wj9c-mxmx qs array-limit bypass via bracket-key comma parsing | GHSA-4mjr-xmp4-gh2g qs: Denial of Service via Attacker Controlled isBuffer | GHSA-6pq8-jhm2-2vcw qs : qs.stringify with arrayFormat 'comma' throws an uncaught TypeError on array elements carrying a non-callable own toString (DoS)
+- HIGH tmp <=0.2.5 (transitiva) fix: @nestjs/cli@12.0.15 MAJOR
+     GHSA-52f5-9888-hmc6 tmp allows arbitrary temporary file / directory write via symbolic link `dir` parameter | GHSA-ph9p-34f9-6g65 tmp has Path Traversal via unsanitized prefix/postfix that enables directory escape
+- MODERATE typeorm 0.3.18-dev.022d2b5 - 0.3.31 (directa) fix: typeorm@1.1.3 MAJOR
+- MODERATE uuid <11.1.1 (transitiva) fix: @nestjs/typeorm@12.0.3 MAJOR
+     GHSA-w5hq-g745-h8pq uuid: Missing buffer bounds check in v3/v5/v6 when buf is provided
+- LOW webpack 5.49.0 - 5.104.0 (transitiva) fix: @nestjs/cli@12.0.15 MAJOR
+     GHSA-8fgc-7cc6-rx7x webpack buildHttp: allowedUris allow-list bypass via URL userinfo (@) leading to build-time SSRF behavior | GHSA-38r7-794h-5758 webpack buildHttp HttpUriPlugin allowedUris bypass via HTTP redirects → SSRF + cache persistence
+
+=================== 1.x npm-audit-backend-prod.json ===================
+totales {"info":0,"low":0,"moderate":8,"high":9,"critical":0,"total":17}
+- MODERATE @nestjs/common 10.4.16 - 10.4.22 || 11.0.16 - 11.1.16 || 12.0.0-alpha.0 - 12.0.0-alpha.7 (directa) fix: true
+- HIGH @nestjs/config 1.1.6 - 4.0.3 (directa) fix: @nestjs/config@12.1.1 MAJOR
+- HIGH @nestjs/core <=11.1.17 (directa) fix: @nestjs/core@12.6.3 MAJOR
+     GHSA-36xv-jgw5-4q75 @nestjs/core Improperly Neutralizes Special Elements in Output Used by a Downstream Component ('Injection')
+- HIGH @nestjs/microservices <=11.2.4 (directa) fix: @nestjs/microservices@12.6.3 MAJOR
+     GHSA-hpwf-8g29-85qm Nest Affected by DoS via Recursive handleData in JsonSocket (TCP Transport) | GHSA-m8vh-jmq9-5rjg Nest: Remote process termination via a deeply nested microservice message pattern | GHSA-96h4-vgxj-gvm2 Nest: Unbounded memory growth in the NestJS TCP microservice transport
+- HIGH @nestjs/platform-express <=11.1.14 || 12.0.0-alpha.0 - 12.0.0-alpha.7 (directa) fix: @nestjs/platform-express@12.6.3 MAJOR
+- HIGH @nestjs/swagger <=11.2.6 || 12.0.0-alpha.0 - 12.0.0-alpha.2 (directa) fix: @nestjs/swagger@12.1.3 MAJOR
+- MODERATE @nestjs/typeorm 5.1.0 - 10.0.2 (directa) fix: @nestjs/typeorm@12.0.3 MAJOR
+- HIGH body-parser <=1.20.8 (transitiva) fix: @nestjs/platform-express@12.6.3 MAJOR
+     GHSA-v422-hmwv-36x6 body-parser vulnerable to denial of service when invalid limit value silently disables size enforcement | GHSA-27r3-jxmh-p828 body-parser vulnerable to Denial of Service via trailing bytes after a compressed request body
+- MODERATE file-type 13.0.0 - 21.3.1 (transitiva) fix: true
+     GHSA-5v7r-6r5c-r473 file-type affected by infinite loop in ASF parser on malformed input with zero-size sub-header | GHSA-j47w-4g3g-c36v file-type: ZIP Decompression Bomb DoS via [Content_Types].xml entry
+- MODERATE glob 9.0.0 - 14.0.1 (transitiva) fix: typeorm@1.1.3 MAJOR
+     GHSA-3g3m-2fjr-6pw4 Glob: AbortSignal cancellation bypass allows post-timeout filesystem traversal
+- HIGH js-yaml 4.0.0 - 4.3.1 (transitiva) fix: @nestjs/swagger@12.1.3 MAJOR
+     GHSA-mh29-5h37-fv8m js-yaml has prototype pollution in merge (<<) | GHSA-h67p-54hq-rp68 JS-YAML: Quadratic-complexity DoS in merge key handling via repeated aliases | GHSA-52cp-r559-cp3m js-yaml: YAML merge-key chains can force quadratic CPU consumption | GHSA-5p4m-2wfm-xmqj JS-YAML: Quadratic CPU consumption in !!omap resolution (3.x and 4.x) — CVE-2026-59870 fix not backported | GHSA-2883-xcg3-v3hh js-yaml: maxTotalMergeKeys does not limit CPU use for empty merge sources
+- HIGH lodash 4.0.0 - 4.17.23 (transitiva) fix: @nestjs/swagger@12.1.3 MAJOR
+     GHSA-r5fr-rjxr-66jc lodash vulnerable to Code Injection via `_.template` imports key names | GHSA-xxjr-mmjv-4gpg Lodash has Prototype Pollution Vulnerability in `_.unset`, `_.omit`, and `_.pullAt` functions
+- MODERATE minimatch 7.0.0 - 11.0.0 (transitiva) fix: typeorm@1.1.3 MAJOR
+     GHSA-g3hv-75wg-m249 minimatch has potential denial of service via globparts amplification
+- HIGH multer <=2.4.0 (transitiva) fix: @nestjs/platform-express@12.6.3 MAJOR
+     GHSA-xf7r-hgr6-v32p Multer vulnerable to Denial of Service via incomplete cleanup | GHSA-v52c-386h-88mc Multer vulnerable to Denial of Service via resource exhaustion | GHSA-5528-5vmv-3xc2 Multer Vulnerable to Denial of Service via Uncontrolled Recursion | GHSA-72gw-mp4g-v24j Multer vulnerable to Denial of Service via deeply nested field names | GHSA-3p4h-7m6x-2hcm Multer vulnerable to Denial of Service via incomplete cleanup of aborted uploads | GHSA-wc9g-mqfw-jrwm multer vulnerable to Denial of Service via crafted multipart field names | GHSA-qvfw-j98x-7q72 multer vulnerable to file size limit bypass via async fileFilter race condition | GHSA-535w-7cp7-47q4 multer vulnerable to Denial of Service via oversized array index in field names | GHSA-q7qp-rjg7-q26m multer vulnerable to Denial of Service via a pending asynchronous fileFilter after request teardown
+- MODERATE qs 2.2.5 - 6.16.0 (transitiva) fix: true
+     GHSA-q8mj-m7cp-5q26 qs has a remotely triggerable DoS: qs.stringify crashes with TypeError on null/undefined entries in comma-format arrays when encodeValuesOnly is set | GHSA-x5fp-wj9c-mxmx qs array-limit bypass via bracket-key comma parsing | GHSA-4mjr-xmp4-gh2g qs: Denial of Service via Attacker Controlled isBuffer | GHSA-6pq8-jhm2-2vcw qs : qs.stringify with arrayFormat 'comma' throws an uncaught TypeError on array elements carrying a non-callable own toString (DoS)
+- MODERATE typeorm 0.3.18-dev.022d2b5 - 0.3.31 (directa) fix: typeorm@1.1.3 MAJOR
+- MODERATE uuid <11.1.1 (transitiva) fix: @nestjs/typeorm@12.0.3 MAJOR
+     GHSA-w5hq-g745-h8pq uuid: Missing buffer bounds check in v3/v5/v6 when buf is provided
+
+=================== 1.x npm-audit-frontend.json ===================
+totales {"info":0,"low":0,"moderate":3,"high":3,"critical":0,"total":6}
+- MODERATE esbuild <=0.24.2 (transitiva) fix: vite@8.4.0 MAJOR
+     GHSA-67mh-4wv8-2f99 esbuild enables any website to send any requests to the development server and read the response
+- HIGH follow-redirects 1.16.0 - 1.16.1 (transitiva) fix: true
+     GHSA-q3jh-wrc6-jgq8 follow-redirects array-form headers bypass cross-origin credential stripping | GHSA-8r9p-f939-6h3c follow-redirects sensitiveHeaders regex escaping can expose credential headers | GHSA-mrwp-f3q8-3g9p follow-redirects: Cross-realm sensitiveHeaders arrays are discarded and custom credentials can follow redirects
+- MODERATE react-router 6.0.0 - 7.17.0 (transitiva) fix: react-router-dom@7.18.7 MAJOR
+     GHSA-wrjc-x8rr-h8h6 React Router: Open redirect via backslash in <Link> and useNavigate (CVE-2025-68470 bypass) | GHSA-337j-9hxr-rhxg React Router: Arbitrary Constructor Injection via deserializeErrors() in React Router SSR Hydration
+- MODERATE react-router-dom 6.0.0-alpha.0 - 7.17.0 (directa) fix: react-router-dom@7.18.7 MAJOR
+- HIGH source-map-js 1.0.0 - 1.2.1 (transitiva) fix: true
+     GHSA-68fv-2mgg-jv7q source-map-js allows event-loop denial of service through indexed source-map section offsets
+- HIGH vite <=6.4.3 (directa) fix: vite@8.4.0 MAJOR
+     GHSA-4w7w-66w2-5vf9 Vite Vulnerable to Path Traversal in Optimized Deps `.map` Handling | GHSA-v6wh-96g9-6wx3 launch-editor: NTLMv2 hash disclosure via UNC path handling on Windows | GHSA-698v-4r3x-3vcv launch-editor: escapeCmdArgs() omits % escaping on Windows | GHSA-r825-w8mm-5pxw launch-editor: Editor CLI flag misinterpretation causing arbitrary command execution for some editors | GHSA-587h-7wmj-h5pm launch-editor: `fs.existsSync()` existence check can be bypassed on Windows | GHSA-9jrq-w75r-8gcw Vite: Cross origin script execution through Vite custom middleware | GHSA-rq7h-c2jc-7f22 Vite: Files outside `server.fs.allow` could be served when project paths match system paths on non-Windows machine | GHSA-fx2h-pf6j-xcff vite: `server.fs.deny` bypass on Windows alternate paths
+
+=================== 1.3 ESLint plugin:security/recommended (backend/src + frontend/src) ===================
+Salida completa: docs/seguridad/eslint-security.txt
+    100 security/detect-object-injection
+      6 security/detect-unsafe-regex
+      4 security/detect-non-literal-fs-filename
+✖ 115 problems (5 errors, 110 warnings)
+
+Nota: los 5 'error' son 'Definition for rule react-hooks/exhaustive-deps was not found' (comentarios eslint-disable de un plugin no cargado), no son de seguridad.
+  12:11  warning  Found mkdir from package "fs/promises" with non literal argument at index 0       security/detect-non-literal-fs-filename
+  13:11  warning  Found appendFile from package "fs/promises" with non literal argument at index 0  security/detect-non-literal-fs-filename
+--
+   8:26  warning  Unsafe Regular Expression  security/detect-unsafe-regex
+  10:25  warning  Unsafe Regular Expression  security/detect-unsafe-regex
+  12:28  warning  Unsafe Regular Expression  security/detect-unsafe-regex
+--
+  92:20  warning  Found readFileSync from package "fs" with non literal argument at index 0  security/detect-non-literal-fs-filename
+--
+  14:39  warning  Found existsSync from package "fs" with non literal argument at index 0  security/detect-non-literal-fs-filename
+--
+   7:19  warning  Unsafe Regular Expression  security/detect-unsafe-regex
+   9:18  warning  Unsafe Regular Expression  security/detect-unsafe-regex
+  11:21  warning  Unsafe Regular Expression  security/detect-unsafe-regex
+
+=================== 1.4 Semgrep ===================
+[backend] archivos escaneados: 106 | hallazgos: 4 | errores: 0
+- WARNING problem-based-packs.insecure-transport.js-node.bypass-tls-verification.bypass-tls-verification scripts\migrate-to-supabase.ts:86 | Checks for setting the environment variable NODE_TLS_REJECT_UNAUTHORIZED to 0, which disables TLS verification. This should only be used for debugging purposes.
+- WARNING problem-based-packs.insecure-transport.js-node.bypass-tls-verification.bypass-tls-verification scripts\migrate-to-supabase.ts:92 | Checks for setting the environment variable NODE_TLS_REJECT_UNAUTHORIZED to 0, which disables TLS verification. This should only be used for debugging purposes.
+- WARNING problem-based-packs.insecure-transport.js-node.bypass-tls-verification.bypass-tls-verification src\common\database.ts:24 | Checks for setting the environment variable NODE_TLS_REJECT_UNAUTHORIZED to 0, which disables TLS verification. This should only be used for debugging purposes.
+- WARNING problem-based-packs.insecure-transport.js-node.bypass-tls-verification.bypass-tls-verification src\common\database.ts:49 | Checks for setting the environment variable NODE_TLS_REJECT_UNAUTHORIZED to 0, which disables TLS verification. This should only be used for debugging purposes.
+[frontend] archivos escaneados: 52 | hallazgos: 0 | errores: 0
+Configs backend: p/security-audit p/nodejs p/typescript p/owasp-top-ten | frontend: p/react p/typescript p/owasp-top-ten (--metrics=off)
+
+=================== 1.5 Gitleaks (historial git completo, 19 commits, --redact) ===================
+hallazgos: 2
+- generic-api-key backend/test/unit/booking-auth-fix.spec.ts:60 commit 8767945 2026-11-15T14:14:04Z | X-API-Key', 'REDACTED'
+- generic-api-key backend/test/setup-env.ts:17 commit 96054a9 2026-11-07T04:17:44Z | process.env.RENTAFACIL_API_KEY = 'REDACTED'
+Veredicto: ambos son valores de PRUEBA (test-rentafacil-api-key-... y clave-mala-...), no secretos reales -> falso positivo.
+Escaneo adicional del arbol de trabajo (gitleaks dir, NO commiteado): 6 hallazgos
+- generic-api-key backend/dist/common/rentafacil-api-key.js:10 | exports.REDACTED = REDACTED;
+- generic-api-key backend/.env:35 | JWT_SECRET=REDACTED
+- generic-api-key backend/.env:37 | API_KEY_INTERNAL=REDACTED
+- generic-api-key backend/.env:64 | RENTAFACIL_API_KEY=REDACTED
+- generic-api-key backend/test/setup-env.ts:17 | process.env.RENTAFACIL_API_KEY = 'REDACTED'
+- generic-api-key backend/test/unit/booking-auth-fix.spec.ts:60 | X-API-Key', 'REDACTED'
+Veredicto: backend/.env esta en .gitignore y NUNCA se commiteo (git check-ignore: backend/.gitignore:3). dist/ tambien ignorado.
+
+=================== 1.6 grep manual ===================
+### grep -rn "eval(" backend/src frontend/src
+
+### grep -rn "exec(" backend/src frontend/src
+backend/src/common/rentafacil-api-key.ts:79:  const m = /^(Bearer|ApiKey|Api-Key)\s+(.+)$/i.exec(auth);
+frontend/src/components/PaymentSimulatorModal.tsx:38:  const m = /^(\d{2})\/(\d{2})$/.exec(valor);
+frontend/src/components/VehiculoCard.tsx:28:  const m = /(\d{4}-\d{2}-\d{2}).*?(\d{4}-\d{2}-\d{2})/.exec(motivo ?? '');
+
+### grep -rn "innerHTML|dangerouslySetInnerHTML" frontend/src
+
+### grep -rn "SELECT.*${" / query(`...${` backend/src
+backend/src/common/database.ts:27:    for (const e of LISTA_ESQUEMAS) await c.query(`CREATE SCHEMA IF NOT EXISTS ${e}`);
+
+### grep -rni "password\s*=\s*[quote]"
+backend/src/modules/autos/seeds/seed.ts:240:    { email: 'admin@rentafacil.ec', first_name: 'Anthony', last_name: 'Rosero', role: 'admin' as const, password: 'Admin*****' },
+backend/src/modules/autos/seeds/seed.ts:241:    { email: 'maria@example.com', first_name: 'María', last_name: 'Maldonado', role: 'client' as const, password: 'Cliente*****', phone: '0983563584' },
+backend/src/modules/autos/seeds/seed.ts:242:    { email: 'carlos@example.com', first_name: 'Carlos', last_name: 'Muñoz', role: 'client' as const, password: 'Cliente*****', phone: '0984445566' },
+backend/src/modules/autos/seeds/seed.ts:244:    { email: 'tecnico@rentafacil.ec', first_name: 'Roberto', last_name: 'Paredes', role: 'mechanic' as const, password: 'Tecnico*****' },
+frontend/src/admin/UsuariosAdmin.tsx:85:    if (form.password.length > 72) e.password = 'La contraseña no puede superar los 72 caracteres';
+frontend/src/pages/RegistroPage.tsx:38:    else if (form.password.length > 72) e.password = 'La contraseña no puede superar los 72 caracteres';
+
+### grep -rni "api_?key\s*=\s*[quote]"
+
+### grep -rn "console.log" backend/src (count por archivo)
+backend/src/common/app-logger.ts:1
+backend/src/modules/autos/seeds/seed.ts:18
+
+### grep -rn "ssl.*false|rejectUnauthorized.*false" backend/src
+backend/src/common/database.ts:16:  if (/sslmode=disable/.test(url)) return false;
+backend/src/common/database.ts:24:  const c = new Client({ connectionString: url, ssl: ssl ? { rejectUnauthorized: false } : false, connectionTimeoutMillis: 10_000 });
+backend/src/common/database.ts:49:    ssl: ssl ? { rejectUnauthorized: false } : false,
+
+### localStorage / sessionStorage (frontend token storage)
+frontend/src/api/client.ts:26:  const token = localStorage.getItem('rf_token');
+frontend/src/api/client.ts:36:      localStorage.removeItem('rf_token');
+frontend/src/api/client.ts:37:      localStorage.removeItem('rf_user');
+frontend/src/api/clientV2.ts:18:  const token = localStorage.getItem('rf_token');
+frontend/src/api/clientV2.ts:30:      localStorage.removeItem('rf_token');
+frontend/src/api/clientV2.ts:31:      localStorage.removeItem('rf_user');
+frontend/src/api/clientV3.ts:13:  const token = localStorage.getItem('rf_token');
+frontend/src/api/clientV3.ts:24:      localStorage.removeItem('rf_token');
+frontend/src/api/clientV3.ts:25:      localStorage.removeItem('rf_user');
+frontend/src/context/AuthContext.tsx:23:      const t = localStorage.getItem('rf_token');
+frontend/src/context/AuthContext.tsx:24:      const u = localStorage.getItem('rf_user');
+frontend/src/context/AuthContext.tsx:33:    localStorage.setItem('rf_token', res.access_token);
+frontend/src/context/AuthContext.tsx:34:    localStorage.setItem('rf_user', JSON.stringify(res.user));
+frontend/src/context/AuthContext.tsx:43:    localStorage.removeItem('rf_token');
+frontend/src/context/AuthContext.tsx:44:    localStorage.removeItem('rf_user');
+frontend/src/hooks/useTheme.ts:9:    const v = localStorage.getItem(STORAGE_KEY);
+frontend/src/hooks/useTheme.ts:24: * al alternar se guarda la preferencia en localStorage.
+frontend/src/hooks/useTheme.ts:44:      try { localStorage.setItem(STORAGE_KEY, next); } catch { /* almacenamiento no disponible */ }

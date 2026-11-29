@@ -119,6 +119,7 @@ export class ReservasV2Controller {
   @Post('orders/:orderId/cancel')
   @HttpCode(200)
   @UseGuards(V2AuthGuard, IdempotencyV2Guard)
+  @Roles('CLIENTE', 'ADMIN', 'B2B') // D05: el tecnico (MANTENIMIENTO) no cancela reservas
   cancelar(@Param('orderId') orderId: string, @Body() body: any, @Req() req: Request) {
     return this.reservas.cancelar(orderId, body, ctx(req));
   }

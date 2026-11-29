@@ -3,9 +3,11 @@ import { ApiBody, ApiCreatedResponse, ApiOperation, ApiProperty, ApiTags } from 
 import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { IsIn, IsOptional, IsString } from 'class-validator';
+import { IsIn, IsOptional, IsString, Matches } from 'class-validator';
 import { hashPassword, verifyPassword } from '../../common/password';
 import { RateLimitGuard } from '../../common/guards/rate-limit.guard';
+import { Throttle } from '@nestjs/throttler';
+import { LoginThrottlerGuard } from '../../common/guards/login-throttler.guard';
 import { User } from './entities/user.entity';
 import { ApiProblems, requireFields } from './admin/admin-api.helpers';
 import { LoginRequestDto, TokenResponseDto } from './admin/admin-schemas.dto';
@@ -16,9 +18,12 @@ import { validarUsuario } from './user-validaciones';
  * como Bearer contra los endpoints protegidos. En producción se sustituye
  * por el Authorization Server del Booking Hub central.
  */
+/** Fuzzing DAST: un byte nulo llegaba a PostgreSQL y respondia 500 (invalid byte sequence 0x00). */
+const SIN_NULOS = /^[^\u0000]*$/;
+const SIN_NULOS_MSG = { message: 'invalid_characters' };
 class TokenDto {
-  @IsString() email: string;
-  @IsString() password: string;
+  @IsString() @Matches(SIN_NULOS, SIN_NULOS_MSG) email: string;
+  @IsString() @Matches(SIN_NULOS, SIN_NULOS_MSG) password: string;
   @IsOptional() @IsIn(['client', 'admin', 'mechanic']) role?: 'client' | 'admin' | 'mechanic';
 }
 
@@ -30,10 +35,10 @@ const OBLIGATORIO = { message: 'Campo obligatorio' };
 class RegisterDto {
   @ApiProperty({ example: 'Ana' }) @IsString(OBLIGATORIO) first_name: string;
   @ApiProperty({ example: 'Torres' }) @IsString(OBLIGATORIO) last_name: string;
-  @ApiProperty({ example: 'ana@example.com' }) @IsString(OBLIGATORIO) email: string;
+  @ApiProperty({ example: 'ana@example.com' }) @IsString(OBLIGATORIO) @Matches(SIN_NULOS, SIN_NULOS_MSG) email: string;
   @ApiProperty({ example: '0983563584' }) @IsString(OBLIGATORIO) phone: string;
   @ApiProperty({ example: '1710034065', description: 'Cédula ecuatoriana (10 dígitos)' }) @IsString(OBLIGATORIO) national_id: string;
-  @ApiProperty({ minLength: 8, maxLength: 72 }) @IsString(OBLIGATORIO) password: string;
+  @ApiProperty({ minLength: 8, maxLength: 72 }) @IsString(OBLIGATORIO) @Matches(SIN_NULOS, SIN_NULOS_MSG) password: string;
 }
 
 export const SCOPES_POR_ROL = {
@@ -53,6 +58,8 @@ export class AuthDemoController {
 
   @Post('token')
   @HttpCode(201)
+  @UseGuards(LoginThrottlerGuard)
+  @Throttle({ auth: { limit: 10, ttl: 60_000 } })
   @ApiOperation({ summary: 'Emitir JWT con scopes (demo local, no forma parte del contrato oficial)' })
   @ApiBody({ type: LoginRequestDto })
   @ApiCreatedResponse({ type: TokenResponseDto, description: 'JWT con los scopes del rol del usuario' })

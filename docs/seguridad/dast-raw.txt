@@ -1,0 +1,180 @@
+DAST RAW OUTPUT - RentaFacil EC - 2026-11-28 (UTC 2026-11-29 01:52-02:05)
+Objetivo: https://rentafacil-autos-api.azurewebsites.net (produccion) + https://booking-rentafacil-reto1.vercel.app
+Cliente: curl.exe 8.x (Windows, --ssl-no-revoke), OpenSSL 3.5.8, Node 26 fetch
+Volumen total: ~260 peticiones en ~13 min, todas secuenciales (sin escaneo de fuerza bruta de la raiz). No se ataco al Booking Central.
+Tokens JWT, API keys, cedulas y emails de terceros se ENMASCARARON en este archivo.
+
+======================================================================
+2.1 HEADERS DE SEGURIDAD - GET /api/v3/autos/health
+======================================================================
+HTTP/1.1 200 OK
+Content-Length: 550
+Content-Type: application/json; charset=utf-8
+Access-Control-Expose-Headers: Cache-Control,X-API-Deprecation-Date,Retry-After,X-Correlation-Id
+Cache-Control: no-store
+ETag: W/"226-xP0/HcqgMkAWv0bp7EyzND+MM+o"
+Set-Cookie: ARRAffinity=<...>;Path=/;HttpOnly;Secure;Domain=rentafacil-autos-api.azurewebsites.net
+Set-Cookie: ARRAffinitySameSite=<...>;Path=/;HttpOnly;SameSite=None;Secure;Domain=rentafacil-autos-api.azurewebsites.net
+Vary: Origin
+X-Powered-By: Express
+X-Correlation-Id: b5ac05be-80ec-4048-8102-93fb44f2741d
+
+  Strict-Transport-Security ........ AUSENTE
+  X-Content-Type-Options ........... AUSENTE
+  X-Frame-Options .................. AUSENTE
+  Content-Security-Policy .......... AUSENTE
+  Referrer-Policy .................. AUSENTE
+  Permissions-Policy ............... AUSENTE
+  X-Powered-By: Express ............ PRESENTE (fingerprinting)
+
+Body de /health (sin variables de entorno ni secretos; si expone hosts internos y uptime):
+{"status":"HEALTHY","nodo_id":"NODE_AUT_RENTAFACIL","nombre_proveedor":"RentaFacil EC","vertical":"AUTOS","version":"3.0.0",
+ "uptime_seconds":1117584,"latencia_ms":1,"latencia_bd_ms":54,"total_vehiculos":13,"circuit_breaker_estado":"CLOSED",
+ "cooldown_activo_count":0,"dependencias":{"base_datos":"UP","rabbitmq":"UP","booking_central":"UP",
+ "grpc_push_booking":"CLOSED rda1-backend-integracion-sistemas.onrender.com:50051"},"outbox_pendientes":0,...}
+
+Frontend Vercel - GET /
+HTTP/1.1 200 OK
+Access-Control-Allow-Origin: *
+Server: Vercel
+Strict-Transport-Security: max-age=63072000; includeSubDomains; preload
+  CSP / X-Frame-Options / X-Content-Type-Options / Referrer-Policy / Permissions-Policy ... AUSENTES
+  frontend/vercel.json solo define rewrites (sin "headers").
+
+======================================================================
+2.2 TLS / HTTPS
+======================================================================
+openssl s_client -tls1_2 : Protocol TLSv1.2, Cipher ECDHE-RSA-AES256-GCM-SHA384
+openssl s_client -tls1_3 : Protocol TLSv1.3, Cipher TLS_AES_256_GCM_SHA384
+openssl -tls1 / -tls1_1  : no comprobable (el OpenSSL 3.5 local no soporta esos protocolos)
+Certificado: subject CN=*.azurewebsites.net / issuer Microsoft TLS G2 RSA CA OCSP 04
+             notBefore=Nov 16 14:13:57 2026 GMT  notAfter=Jun  2 14:13:57 2027 GMT  -> valido
+
+HTTPS Only:
+  curl http://rentafacil-autos-api.azurewebsites.net/api/v3/autos/health  -> 200 (SIN redireccion 301)
+  POST http://.../api/v1/auth/token (password invalida)                    -> 401 (el endpoint de login acepta credenciales por HTTP plano)
+
+======================================================================
+2.3 CORS - OPTIONS /api/v3/clientes (Access-Control-Request-Method: POST)
+======================================================================
+Origin: https://evil.com                          -> HTTP/1.1 400 The origin 'https://evil.com' is not allowed.
+Origin: https://attacker-rf.vercel.app            -> HTTP/1.1 400 The origin 'https://attacker-rf.vercel.app' is not allowed.
+Origin: https://evil.azurewebsites.net            -> HTTP/1.1 400 The origin 'https://evil.azurewebsites.net' is not allowed.
+Origin: null                                      -> HTTP/1.1 400 The origin 'null' is not allowed.
+Origin: https://booking-rentafacil-reto1.vercel.app -> 200, Access-Control-Allow-Origin: https://booking-rentafacil-reto1.vercel.app
+Veredicto: la respuesta 400 "The origin ... is not allowed" es del CORS de plataforma de Azure App Service, que
+en produccion sustituye al CORS de la app. Los regex /\.vercel\.app$/ y /\.azurewebsites\.net$/ de app.setup.ts:22-23
+NO son explotables hoy, pero lo serian si se desactiva el CORS de Azure o se despliega en contenedores (Reto 3).
+
+======================================================================
+2.4 FUERZA BRUTA LIMITADA - POST /api/v1/auth/token {"email":"admin@rentafacil.ec","password":"wrong"}
+======================================================================
+intento 1: HTTP 401 t=1.83s     intento 6: HTTP 401 t=1.29s
+intento 2: HTTP 401 t=1.26s     intento 7: HTTP 401 t=1.25s
+intento 3: HTTP 401 t=1.39s     intento 8: HTTP 401 t=1.46s
+intento 4: HTTP 401 t=1.31s     intento 9: HTTP 401 t=1.25s
+intento 5: HTTP 401 t=1.37s     intento 10: HTTP 401 t=1.23s
+Ultima respuesta: {"type":"https://api.booking-hub.com/errors/invalid-credentials","title":"Credenciales inválidas","status":401,...}
+-> Sin 429, sin Retry-After, sin bloqueo de cuenta, sin retardo progresivo. (Codigo: auth-demo.controller.ts:54 sin @UseGuards(RateLimitGuard))
+
+Credenciales por defecto publicadas en README.md:342-344, docs/FICHA_ACCESO_PROFESOR.md:11,14 y seed.ts:240-244
+(repo GitHub PUBLICO). 1 intento por cuenta:
+  admin   (admin@rentafacil.ec   / password del README) : HTTP 201 role=admin     <-- ACCESO ADMIN TOTAL
+  maria   (maria@example.com     / password del README) : HTTP 201 role=client
+  carlos  (carlos@example.com    / password del README) : HTTP 201 role=client
+  tecnico (tecnico@rentafacil.ec / password del README) : HTTP 201 role=mechanic
+
+JWT forjado con el secreto por defecto del codigo ('dev-secret-change-me', common.module.ts:14), role=admin:
+  GET /api/v1/admin/stats  -> 401
+  GET /api/v3/autos/orders -> 401
+  -> JWT_SECRET de produccion esta configurado (el fallback no esta activo). OK.
+
+======================================================================
+2.5 INYECCION - POST /api/v3/autos/search
+======================================================================
+P1  pickup_date "2026-11-15' OR '1'='1" (sin horas)        -> 422 INVALID_DATES pickup_time: Campo obligatorio
+Q1  pickup_date "2026-12-15' OR '1'='1" (con horas)        -> 422 INVALID_DATES pickup_date: Fecha obligatoria con formato YYYY-MM-DD
+Q2  pickup_location "Quito' UNION SELECT password_hash FROM db_identity.users--" -> 200, total_results 9, ciudad_resuelta "Quito"
+    (mismo resultado que "Quito" a secas: el resolver de ciudad hace match difuso; NO hay inyeccion SQL, consulta parametrizada)
+Q3  pickup_location {"$ne":null} (NoSQL)                   -> 200, total_results 0, el objeto se refleja en metadata.pickup_location
+Q4  pickup_location "<script>alert(1)</script>"            -> 200, total_results 0, reflejado tal cual en JSON (Content-Type application/json)
+Q5  pickup_time "10:00' OR 1=1--"                          -> 422 INVALID_DATES Franja horaria estricta de 30 minutos
+P5  {"__proto__":{"admin":true},"constructor":{...}}       -> 200 (ignorado; sin efecto observable)
+P6  category "ECONOMY' OR 1=1--"                           -> 422 INVALID_PAYLOAD category: Debe ser uno de ALL, ECONOMICO, ...
+P7  driver_age "30; DROP TABLE vehicles"                   -> 200 (aceptado sin validar tipo)
+P8  body [1,2,3]                                           -> 200 (aceptado; devuelve catalogo completo, 13)
+P9  JSON malformado                                        -> 400 "Expected double-quoted property name in JSON at position 27"
+P10 GET /api/v3/autos/../../etc/passwd (--path-as-is)      -> 404 "Cannot GET /api/etc/passwd"
+P11 GET /api/v3/autos/..%2f..%2f..%2fetc%2fpasswd          -> 404 "Cannot GET /etc/passwd"
+P12 Content-Type application/xml con entidad externa (XXE) -> 200 (body XML ignorado, no se parsea XML; no hay XXE)
+Veredicto: sin SQLi/NoSQLi/XXE/traversal. v3 no valida tipos (body: any): acepta objetos/arrays y los refleja.
+
+======================================================================
+2.6 MASS ASSIGNMENT - POST /api/v3/clientes (Bearer admin)
+======================================================================
+Body: {"nombre":"test","email":"<email de un cliente EXISTENTE>","identificacion":"AUDIT99999","role":"ADMIN","isAdmin":true,
+       "client_id":"forzado","origen":"HACK","created_at":"2000-01-01"}
+(Se uso un email existente a proposito para que el upsert devuelva EXISTS y NO se cree ningun registro.)
+Respuesta: HTTP 200 {"client_id":"79cf0e5f-...","nombre":"QA Defensa RentaFacil","email":"***@example.com","identificacion":"171*******"}
+GET /api/v3/admin/clientes/<id> despues: keys client_id,nombre,email,identificacion,telefono,licencia,origen,created_at,updated_at
+  client_id sin cambio: true | origen: BOOKING (no "HACK") | role: undefined | isAdmin: undefined
+Total clientes antes y despues: 11
+Veredicto: NO vulnerable (clientes.service.ts:46-53 copia solo campos explicitos).
+
+======================================================================
+2.7 / 3.4 IDOR Y AUTORIZACION CRUZADA
+======================================================================
+maria  (CLIENTE) GET /api/v3/admin/clientes                        -> 403
+maria  (CLIENTE) GET /api/v1/admin/users                           -> 403
+anonimo GET /api/v3/clientes?email=...                             -> 401
+Bearer basura GET /api/v3/clientes?email=...                       -> 401
+maria  (CLIENTE) GET /api/v3/clientes?email=<otro cliente>         -> 200 {"client_id":"79cf0e5f-...","nombre":"QA***","email":"***@example.com","identificacion":"171*******"}
+                                                                      ^^^ PII de un tercero (nombre, email, cedula) a un rol CLIENTE
+carlos GET /api/v3/autos/orders/<UUID de orden de maria>           -> 404
+carlos GET /api/v3/autos/orders/RFN9T7NM (PNR de maria)            -> 404
+carlos GET /api/v2/autos/orders/RFN9T7NM                           -> 404
+carlos GET /api/v1/orders/<UUID de maria>                          -> 404
+carlos POST /api/v3/autos/orders/RFN9T7NM/cancel                   -> 404 ORDER_NOT_FOUND
+maria  GET /api/v3/autos/orders/RFN9T7NM (propia)                  -> 200
+maria  (CLIENTE) POST /api/v3/autos/orders/RFN9T7NM/checkin-entrega -> 403
+tecnico (MANTENIMIENTO) POST /api/v3/autos/orders/RFN9T7NM/cancel  -> 200 {"order_id":"24878203-...","pnr":"RFN9T7NM","status":"CANCELLED",...}
+tecnico (MANTENIMIENTO) POST /api/v2/autos/orders/RFN9T7NM/cancel  -> 409 ORDER_ALREADY_CANCELLED (paso la autorizacion; fallo solo por estado)
+  (orden ya CANCELLED antes de la prueba: no hubo cambio de estado)
+Veredicto: IDOR de ordenes protegido. Tecnico SI puede cancelar reservas ajenas (deberia ser 403).
+
+======================================================================
+4.1 SUPERFICIE PUBLICA SIN CREDENCIALES
+======================================================================
+GET /api/docs          -> 200 (Swagger UI)
+GET /api/docs-json     -> 200, 67715 B, 20 rutas /admin documentadas (protegidas por OAuth2Guard; responden 401/403)
+GET /api/v2/docs       -> 200
+GET /api/v3/docs       -> 200
+GET /api/v3/docs-json  -> 200, 65568 B, 1 ruta /admin documentada
+GET /api/v3/autos/eventos -> 200, 10 CloudEvents (tipos stock.actualizado, checkin.notified, order.confirmed)
+   claves de data: pnr, estado, destino, intento, nodo_id, order_id, client_id, resultado, http_status, reintentara
+   + correlation_id de cada evento  <-- datos operativos internos sin autenticacion
+GET /api/v3/autos/flota -> 200 (placas, kilometraje, estado de mantenimiento; sin datos personales)
+
+======================================================================
+4.4 VERCEL - bundle servido
+======================================================================
+/assets/index-DvFtWpOL.js 419800 B: sin postgres://, amqp(s)://, JWT, service_role, JWT_SECRET, RENTAFACIL_API_KEY, API_KEY_INTERNAL
+URLs embebidas: https://rentafacil-autos-api.azurewebsites.net, https://rentafacil-autos-api.azurewebsites.net/api/v3 (publicas por diseno)
+/assets/index-DvFtWpOL.js.map -> 403 (sourcemap no expuesto)
+Variables VITE_ locales: VITE_API_URL, VITE_AFFILIATE_ID (ninguna sensible)
+
+======================================================================
+2.8 NUCLEI / 2.9 OWASP ZAP BASELINE  -> NO EJECUTADOS
+======================================================================
+nuclei: no instalado. ZAP: Docker Desktop instalado pero el daemon no estaba corriendo
+("failed to connect to the docker API at npipe:////./pipe/dockerDesktopLinuxEngine").
+Cobertura manual equivalente: 2.1 headers, 2.3 CORS, 2.5 inyeccion, 4.1 superficie publica.
+
+======================================================================
+LIMPIEZA / VERIFICACION POST-DAST
+======================================================================
+health total_vehiculos: 13 (13 tambien ANTES de la auditoria, primera peticion 01:52 UTC)
+GET /api/v3/autos -> 13 autos: VEH-1001..VEH-1012 + VEH-9999  (VEH-9999 es PREEXISTENTE, no creado por esta auditoria)
+clientes total: 11 (igual que antes) | users: 5, 0 con "audit"/"fuzz" | maria 8 ordenes, carlos 6, 0 activas nuevas
+No se crearon clientes, reservas, usuarios ni vehiculos -> no hubo nada que cancelar/eliminar.
+Residuo menor: 1 registro de idempotencia por el cancel v2 del tecnico (Idempotency-Key aleatoria) y lineas de log de las pruebas.

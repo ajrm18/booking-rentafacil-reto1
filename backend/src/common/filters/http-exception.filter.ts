@@ -41,6 +41,12 @@ export class ProblemDetailsFilter implements ExceptionFilter {
     const v3 = url.startsWith('/api/v3');
     const v2 = url.startsWith('/api/v2') || v3;
 
+    // D02: el 429 del login ya trae su Problem Details completo (correlation_id, instance, timestamp)
+    if (exception instanceof HttpException && (exception as any).problemaCompleto) {
+      res.status(exception.getStatus()).type('application/problem+json').json(exception.getResponse());
+      return;
+    }
+
     let status = HttpStatus.INTERNAL_SERVER_ERROR;
     let body: any = {
       type: 'https://api.booking-hub.com/errors/internal',
@@ -70,8 +76,9 @@ export class ProblemDetailsFilter implements ExceptionFilter {
         };
       }
     } else if (exception instanceof Error) {
+      // I01: el mensaje real (p. ej. errores de PostgreSQL) solo va al log; al cliente, detalle generico
       this.logger.error(exception.message, exception.stack);
-      body.detail = exception.message;
+      body.detail = 'An internal error occurred';
     }
     // En v2 solo se respeta el code que venga explicito en un Problem Details; el resto sale del estado HTTP
     const codigoExplicito = exception instanceof HttpException && (exception.getResponse() as any)?.code;

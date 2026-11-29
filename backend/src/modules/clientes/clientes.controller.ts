@@ -29,7 +29,9 @@ export function origenDe(req: Request): OrigenCliente {
 export class ClientesController {
   constructor(private readonly clientes: ClientesService) {}
 
+  /** D04: solo Booking (X-API-Key) y personal; un JWT de CLIENTE no puede consultar datos de otros clientes. */
   @Get()
+  @Roles('ADMIN', 'MANTENIMIENTO', 'B2B')
   async buscar(
     @Query('email') email: string | undefined, @Query('identificacion') identificacion: string | undefined,
     @Headers('x-prefer-empty-array') vacio: string | undefined, @Req() req: Request,
@@ -49,6 +51,7 @@ export class ClientesController {
   }
 
   @Post()
+  @Roles('ADMIN', 'MANTENIMIENTO', 'B2B')
   async crear(@Body() body: any, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
     const { cliente, creado } = await this.clientes.upsert(body ?? {}, origenDe(req));
     if (creado) {

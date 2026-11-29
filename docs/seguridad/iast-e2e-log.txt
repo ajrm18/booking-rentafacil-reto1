@@ -1,0 +1,15 @@
+
+> rentafacil-autos-api@3.0.0 test:e2e
+> jest --runInBand --selectProjects e2e --verbose
+
+Running one project: e2e
+jest-haste-map: Haste module naming collision: rentafacil-autos-api
+  The following files share their name; please adjust your hasteImpl:
+    * <rootDir>\package.json
+    * <rootDir>\build-azure\package.json
+
+Test Suites: 6 skipped, 0 of 6 total
+Tests:       59 skipped, 59 total
+Snapshots:   0 total
+Time:        136.952 s
+Ran all test suites.

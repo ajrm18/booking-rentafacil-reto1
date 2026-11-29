@@ -33,10 +33,12 @@
     "@nestjs/microservices": "^10.4.22",
     "@nestjs/platform-express": "^10.3.0",
     "@nestjs/swagger": "^7.1.17",
+    "@nestjs/throttler": "^6.8.0",
     "@nestjs/typeorm": "^10.0.1",
     "amqplib": "^0.10.9",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.14.0",
+    "helmet": "^8.1.0",
     "js-yaml": "^4.3.2",
     "opossum": "^8.5.0",
     "pg": "^8.11.3",
@@ -97,5 +99,12 @@
       }
     ],
     "testTimeout": 60000
+  },
+  "overrides": {
+    "body-parser": "1.20.9",
+    "lodash": "4.18.1",
+    "qs": "6.17.1",
+    "multer": "2.5.0",
+    "js-yaml@4.1.0": "4.3.2"
   }
 }

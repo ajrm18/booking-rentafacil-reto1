@@ -27,6 +27,13 @@ export function rentafacilApiKey(): string {
 
 export const rentafacilApiKeyGenerada = () => !claveEnv();
 
+/** S02: para logs, nunca la clave completa (primeros 4 + ultimos 4 caracteres). */
+export function enmascararSecreto(v: string | null | undefined): string {
+  const s = String(v ?? '');
+  if (!s) return 'NOT_SET';
+  return s.length <= 12 ? '***' : `${s.slice(0, 4)}***${s.slice(-4)}`;
+}
+
 /** X-API-Key aceptadas en /api/v3: RENTAFACIL_API_KEY (Booking) y API_KEY_INTERNAL (propia, opcional). */
 export function clavesApiV3(): string[] {
   return [rentafacilApiKey(), claveConfigurada(process.env.API_KEY_INTERNAL)].filter((k): k is string => !!k);

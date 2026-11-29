@@ -1,0 +1,266 @@
+IAST RAW OUTPUT - RentaFacil EC - 2026-11-28
+IAST 'manual': suites de prueba instrumentadas + analisis de logs + fuzzing de DTOs contra produccion.
+
+=================== 3.1 npm run test:e2e -- --verbose ===================
+Salida completa: docs/seguridad/iast-e2e-log.txt
+Test Suites: 6 skipped, 0 of 6 total
+Tests:       59 skipped, 59 total
+Time:        136.952 s
+Motivo: las 6 suites e2e (59 pruebas) se saltan sin TEST_DATABASE_URL. test/setup-env.ts impide a proposito que las pruebas usen la BD de produccion (SUPABASE_URL=''), por eso NO se forzo.
+
+Sustituto: suite unitaria (incluye supertest sobre la app real con guards, filtros y middleware de auth):
+Test Suites: 1 skipped, 13 passed, 13 of 14 total
+Tests:       3 skipped, 216 passed, 219 total
+Time:        43.299 s
+  PASS unit test/unit/booking-feedback.spec.ts (15.625 s)
+  PASS unit test/unit/ajustes-finales.spec.ts
+  PASS unit test/unit/v3-reglas.spec.ts
+  PASS unit test/unit/booking-notifier.spec.ts
+  PASS unit test/unit/observabilidad.spec.ts
+  PASS unit test/unit/return-order.spec.ts
+  PASS unit test/unit/reglas-v2.spec.ts
+  PASS unit test/unit/booking-auth-fix.spec.ts
+  PASS unit test/unit/grpc-stock.spec.ts
+  PASS unit test/unit/grpc-push-booking.spec.ts
+  PASS unit test/unit/health-v2.spec.ts
+  PASS unit test/unit/idempotency-v2.spec.ts
+  PASS unit test/unit/estado-vehiculo-mapper.spec.ts
+
+=================== 3.2 Analisis de logs (patron -> ocurrencias) ===================
+Archivos: salida de jest (unit), backend/logs/combined-2026-11-05.log, backend/logs/error.log, backend/logs/error-2026-11-05.log
+eyJ[A-Za-z0-9_-]{15,}\.[A-Za-z0-9_-]{15,}        unit.txt:0 combined-2026-11-05.log:0 error.log:0 error-2026-11-05.log:0
+"password"\s*:\s*"[^"]                           unit.txt:0 combined-2026-11-05.log:0 error.log:0 error-2026-11-05.log:0
+password=                                        unit.txt:0 combined-2026-11-05.log:0 error.log:0 error-2026-11-05.log:0
+password_hash                                    unit.txt:0 combined-2026-11-05.log:0 error.log:0 error-2026-11-05.log:0
+Admin*****|Cliente*****|Tecnico*****             unit.txt:0 combined-2026-11-05.log:0 error.log:0 error-2026-11-05.log:0
+RENTAFACIL_API_KEY=[0-9a-f]{8}                   unit.txt:0 combined-2026-11-05.log:0 error.log:0 error-2026-11-05.log:0
+X-API-Key invalida: [^ ]{9,}                     unit.txt:0 combined-2026-11-05.log:0 error.log:0 error-2026-11-05.log:0
+postgres(ql)?://[^ "]*:[^ "]*@                   unit.txt:0 combined-2026-11-05.log:0 error.log:0 error-2026-11-05.log:0
+amqps?://[^ "]*:[^ "]*@                          unit.txt:0 combined-2026-11-05.log:0 error.log:0 error-2026-11-05.log:0
+    at [A-Za-z]                                  unit.txt:0 combined-2026-11-05.log:0 error.log:0 error-2026-11-05.log:0
+QueryFailedError                                 unit.txt:0 combined-2026-11-05.log:0 error.log:0 error-2026-11-05.log:0
+circuit|breaker|ETIMEDOUT|timeout                unit.txt:0 combined-2026-11-05.log:7 error.log:12 error-2026-11-05.log:0
+Muestras de timeout (respetan el timeout duro de 5000 ms y conservan correlation_id):
+{"time":"2026-11-06T02:41:25.870Z","origen":"booking.checkin","url":"https://booking.test/api/v3/reservas/RFABC123/checkin","pnr":"RFABC123","status":504,"intento":1,"error":"timeout de 5000 ms","correlation_id":"booking
+{"time":"2026-11-06T02:41:58.545Z","origen":"booking.checkin","url":"https://booking.test/api/v3/reservas/RFABC123/checkin","pnr":"RFABC123","status":504,"intento":1,"error":"timeout de 5000 ms","correlation_id":"booking
+{"time":"2026-11-06T02:46:30.935Z","origen":"booking.checkin","url":"https://booking.test/api/v3/reservas/RFABC123/checkin","pnr":"RFABC123","status":504,"intento":1,"error":"timeout de 5000 ms","correlation_id":"booking
+Nota: los logs locales no contienen la API key porque las pruebas usan LOG_FILE=off; pero main.ts:277 imprime RENTAFACIL_API_KEY=<valor completo> en CADA arranque de produccion (Azure Log Stream / stdout).
+La prueba unitaria booking-auth-fix.spec.ts confirma que una X-API-Key invalida se loguea truncada a 8 caracteres.
+
+=================== 3.5 Cadena de confianza (revision de codigo + evidencia DAST) ===================
+- correlation.ts:13-17 lee X-Correlation-Id (<=120 chars, sin otra sanitizacion) o genera UUID v4; lo devuelve en la respuesta y lo guarda en AsyncLocalStorage.
+- http-saliente.ts:25,31 agrega X-Correlation-Id del contexto a TODA llamada saliente (incluye checkin-entrega -> Booking).
+- outbox.service.ts:60,75 guarda correlation_id en el CloudEvent (extension correlation_id); event-bus.service.ts:51 lo publica como correlationId AMQP.
+- Evidencia: /api/v3/autos/eventos muestra correlation_id en los 10 eventos (ej. web-5e77e9ac-...).
+
+=================== 3.3 Fuzzing de DTOs (produccion, 191 peticiones) ===================
+Diseno: ninguna variacion puede ser valida (vehiculo inexistente, email nunca valido, PNR inexistente). Excluidos /auth/register y POST admin/vehicles porque crean datos.
+POST /api/v3/autos/search (publico) | body {}                | 200 | {"request_id":"req-autos-2f4978d4","metadata":{"total_results":13,"sin_fechas":true,"pickup_location":null,"ci
+POST /api/v3/autos/search (publico) | body null              | 400 | {"type":"https://booking.epn.edu.ec/errors/400","title":"Unexpected token 'n', \"null\" is not valid JSON","st
+POST /api/v3/autos/search (publico) | body []                | 200 | {"request_id":"req-autos-9976dd70","metadata":{"total_results":13,"sin_fechas":true,"pickup_location":null,"ci
+POST /api/v3/autos/search (publico) | body string            | 400 | {"type":"https://booking.epn.edu.ec/errors/400","title":"Unexpected token '\"', \"\"texto\"\" is not valid JSO
+POST /api/v3/autos/search (publico) | body number            | 400 | {"type":"https://booking.epn.edu.ec/errors/400","title":"Unexpected token '4', \"42\" is not valid JSON","stat
+POST /api/v3/autos/search (publico) | body deep(60)          | 200 | {"request_id":"req-autos-efbd1e31","metadata":{"total_results":13,"sin_fechas":true,"pickup_location":null,"ci
+POST /api/v3/autos/search (publico) | campos extra           | 200 | {"request_id":"req-autos-5d423efa","metadata":{"total_results":9,"surcharge_applied":false,"surcharge_amount":
+POST /api/v3/autos/search (publico) | pickup_location=num    | 200 | {"request_id":"req-autos-87b74d3d","metadata":{"total_results":0,"surcharge_applied":false,"surcharge_amount":
+POST /api/v3/autos/search (publico) | pickup_location=neg    | 200 | {"request_id":"req-autos-2ed4ed72","metadata":{"total_results":0,"surcharge_applied":false,"surcharge_amount":
+POST /api/v3/autos/search (publico) | pickup_location=float  | 200 | {"request_id":"req-autos-c382c938","metadata":{"total_results":0,"surcharge_applied":false,"surcharge_amount":
+POST /api/v3/autos/search (publico) | pickup_location=bool   | 200 | {"request_id":"req-autos-c8dfc833","metadata":{"total_results":0,"surcharge_applied":false,"surcharge_amount":
+POST /api/v3/autos/search (publico) | pickup_location=nul    | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-dates","title":"Fechas inválidas","status":422,"detail":"pi
+POST /api/v3/autos/search (publico) | pickup_location=empty  | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-dates","title":"Fechas inválidas","status":422,"detail":"pi
+POST /api/v3/autos/search (publico) | pickup_location=arr    | 200 | {"request_id":"req-autos-caff996b","metadata":{"total_results":0,"surcharge_applied":false,"surcharge_amount":
+POST /api/v3/autos/search (publico) | pickup_location=arrObj | 200 | {"request_id":"req-autos-636baf80","metadata":{"total_results":0,"surcharge_applied":false,"surcharge_amount":
+POST /api/v3/autos/search (publico) | pickup_location=obj    | 200 | {"request_id":"req-autos-47eeb83f","metadata":{"total_results":0,"surcharge_applied":false,"surcharge_amount":
+POST /api/v3/autos/search (publico) | pickup_location=long   | 200 | {"request_id":"req-autos-e27a2ddf","metadata":{"total_results":0,"surcharge_applied":false,"surcharge_amount":
+POST /api/v3/autos/search (publico) | pickup_location=unicode | 200 | {"request_id":"req-autos-6dd6be84","metadata":{"total_results":0,"surcharge_applied":false,"surcharge_amount":
+POST /api/v3/autos/search (publico) | pickup_location=sqli   | 200 | {"request_id":"req-autos-c2947ad1","metadata":{"total_results":0,"surcharge_applied":false,"surcharge_amount":
+POST /api/v3/autos/search (publico) | pickup_location=proto  | 200 | {"request_id":"req-autos-98be2ec5","metadata":{"total_results":0,"surcharge_applied":false,"surcharge_amount":
+POST /api/v3/autos/search (publico) | pickup_date=num        | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-dates","title":"Fechas inválidas","status":422,"detail":"pi
+POST /api/v3/autos/search (publico) | pickup_date=neg        | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-dates","title":"Fechas inválidas","status":422,"detail":"pi
+POST /api/v3/autos/search (publico) | pickup_date=float      | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-dates","title":"Fechas inválidas","status":422,"detail":"pi
+POST /api/v3/autos/search (publico) | pickup_date=bool       | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-dates","title":"Fechas inválidas","status":422,"detail":"pi
+POST /api/v3/autos/search (publico) | pickup_date=nul        | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-dates","title":"Fechas inválidas","status":422,"detail":"pi
+POST /api/v3/autos/search (publico) | pickup_date=empty      | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-dates","title":"Fechas inválidas","status":422,"detail":"pi
+POST /api/v3/autos/search (publico) | pickup_date=arr        | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-dates","title":"Fechas inválidas","status":422,"detail":"pi
+POST /api/v3/autos/search (publico) | pickup_date=arrObj     | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-dates","title":"Fechas inválidas","status":422,"detail":"pi
+POST /api/v3/autos/search (publico) | pickup_date=obj        | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-dates","title":"Fechas inválidas","status":422,"detail":"pi
+POST /api/v3/autos/search (publico) | pickup_date=long       | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-dates","title":"Fechas inválidas","status":422,"detail":"pi
+POST /api/v3/autos/search (publico) | pickup_date=unicode    | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-dates","title":"Fechas inválidas","status":422,"detail":"pi
+POST /api/v3/autos/search (publico) | pickup_date=sqli       | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-dates","title":"Fechas inválidas","status":422,"detail":"pi
+POST /api/v3/autos/search (publico) | sin pickup_location    | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-dates","title":"Fechas inválidas","status":422,"detail":"pi
+POST /api/v3/autos/search (publico) | sin pickup_date        | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-dates","title":"Fechas inválidas","status":422,"detail":"pi
+POST /api/v3/autos/search (publico) | sin pickup_time        | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-dates","title":"Fechas inválidas","status":422,"detail":"pi
+POST /api/v3/autos/search (publico) | sin dropoff_date       | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-dates","title":"Fechas inválidas","status":422,"detail":"dr
+POST /api/v3/clientes (admin) | body {}                | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-payload","title":"Payload inválido","status":422,"detail":"
+POST /api/v3/clientes (admin) | body null              | 400 | {"type":"https://booking.epn.edu.ec/errors/400","title":"Unexpected token 'n', \"null\" is not valid JSON","st
+POST /api/v3/clientes (admin) | body []                | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-payload","title":"Payload inválido","status":422,"detail":"
+POST /api/v3/clientes (admin) | body string            | 400 | {"type":"https://booking.epn.edu.ec/errors/400","title":"Unexpected token '\"', \"\"texto\"\" is not valid JSO
+POST /api/v3/clientes (admin) | body number            | 400 | {"type":"https://booking.epn.edu.ec/errors/400","title":"Unexpected token '4', \"42\" is not valid JSON","stat
+POST /api/v3/clientes (admin) | body deep(60)          | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-payload","title":"Payload inválido","status":422,"detail":"
+POST /api/v3/clientes (admin) | campos extra           | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-payload","title":"Payload inválido","status":422,"detail":"
+POST /api/v3/clientes (admin) | nombre=num             | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-payload","title":"Payload inválido","status":422,"detail":"
+POST /api/v3/clientes (admin) | nombre=neg             | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-payload","title":"Payload inválido","status":422,"detail":"
+POST /api/v3/clientes (admin) | nombre=float           | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-payload","title":"Payload inválido","status":422,"detail":"
+POST /api/v3/clientes (admin) | nombre=bool            | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-payload","title":"Payload inválido","status":422,"detail":"
+POST /api/v3/clientes (admin) | nombre=nul             | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-payload","title":"Payload inválido","status":422,"detail":"
+POST /api/v3/clientes (admin) | nombre=empty           | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-payload","title":"Payload inválido","status":422,"detail":"
+POST /api/v3/clientes (admin) | nombre=arr             | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-payload","title":"Payload inválido","status":422,"detail":"
+POST /api/v3/clientes (admin) | nombre=arrObj          | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-payload","title":"Payload inválido","status":422,"detail":"
+POST /api/v3/clientes (admin) | nombre=obj             | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-payload","title":"Payload inválido","status":422,"detail":"
+POST /api/v3/clientes (admin) | nombre=long            | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-payload","title":"Payload inválido","status":422,"detail":"
+POST /api/v3/clientes (admin) | nombre=unicode         | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-payload","title":"Payload inválido","status":422,"detail":"
+POST /api/v3/clientes (admin) | nombre=sqli            | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-payload","title":"Payload inválido","status":422,"detail":"
+POST /api/v3/clientes (admin) | nombre=proto           | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-payload","title":"Payload inválido","status":422,"detail":"
+POST /api/v3/clientes (admin) | email=num              | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-payload","title":"Payload inválido","status":422,"detail":"
+POST /api/v3/clientes (admin) | email=neg              | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-payload","title":"Payload inválido","status":422,"detail":"
+POST /api/v3/clientes (admin) | email=float            | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-payload","title":"Payload inválido","status":422,"detail":"
+POST /api/v3/clientes (admin) | email=bool             | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-payload","title":"Payload inválido","status":422,"detail":"
+POST /api/v3/clientes (admin) | email=nul              | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-payload","title":"Payload inválido","status":422,"detail":"
+POST /api/v3/clientes (admin) | email=empty            | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-payload","title":"Payload inválido","status":422,"detail":"
+POST /api/v3/clientes (admin) | email=arr              | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-payload","title":"Payload inválido","status":422,"detail":"
+POST /api/v3/clientes (admin) | email=arrObj           | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-payload","title":"Payload inválido","status":422,"detail":"
+POST /api/v3/clientes (admin) | email=obj              | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-payload","title":"Payload inválido","status":422,"detail":"
+POST /api/v3/clientes (admin) | email=long             | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-payload","title":"Payload inválido","status":422,"detail":"
+POST /api/v3/clientes (admin) | email=unicode          | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-payload","title":"Payload inválido","status":422,"detail":"
+POST /api/v3/clientes (admin) | email=sqli             | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-payload","title":"Payload inválido","status":422,"detail":"
+POST /api/v3/clientes (admin) | sin nombre             | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-payload","title":"Payload inválido","status":422,"detail":"
+POST /api/v3/clientes (admin) | sin email              | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-payload","title":"Payload inválido","status":422,"detail":"
+POST /api/v3/clientes (admin) | sin identificacion     | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-payload","title":"Payload inválido","status":422,"detail":"
+POST /api/v3/autos/orders/create (maria) | body {}                | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-dates","title":"Fechas inválidas","status":422,"detail":"ve
+POST /api/v3/autos/orders/create (maria) | body null              | 400 | {"type":"https://booking.epn.edu.ec/errors/400","title":"Unexpected token 'n', \"null\" is not valid JSON","st
+POST /api/v3/autos/orders/create (maria) | body []                | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-dates","title":"Fechas inválidas","status":422,"detail":"ve
+POST /api/v3/autos/orders/create (maria) | body string            | 400 | {"type":"https://booking.epn.edu.ec/errors/400","title":"Unexpected token '\"', \"\"texto\"\" is not valid JSO
+POST /api/v3/autos/orders/create (maria) | body number            | 400 | {"type":"https://booking.epn.edu.ec/errors/400","title":"Unexpected token '4', \"42\" is not valid JSON","stat
+POST /api/v3/autos/orders/create (maria) | body deep(60)          | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-dates","title":"Fechas inválidas","status":422,"detail":"ve
+POST /api/v3/autos/orders/create (maria) | campos extra           | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-dates","title":"Fechas inválidas","status":422,"detail":"dr
+POST /api/v3/autos/orders/create (maria) | vehicle_id=num         | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-dates","title":"Fechas inválidas","status":422,"detail":"dr
+POST /api/v3/autos/orders/create (maria) | vehicle_id=neg         | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-dates","title":"Fechas inválidas","status":422,"detail":"dr
+POST /api/v3/autos/orders/create (maria) | vehicle_id=float       | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-dates","title":"Fechas inválidas","status":422,"detail":"dr
+POST /api/v3/autos/orders/create (maria) | vehicle_id=bool        | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-dates","title":"Fechas inválidas","status":422,"detail":"dr
+POST /api/v3/autos/orders/create (maria) | vehicle_id=nul         | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-dates","title":"Fechas inválidas","status":422,"detail":"dr
+POST /api/v3/autos/orders/create (maria) | vehicle_id=empty       | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-dates","title":"Fechas inválidas","status":422,"detail":"ve
+POST /api/v3/autos/orders/create (maria) | vehicle_id=arr         | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-dates","title":"Fechas inválidas","status":422,"detail":"dr
+POST /api/v3/autos/orders/create (maria) | vehicle_id=arrObj      | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-dates","title":"Fechas inválidas","status":422,"detail":"dr
+POST /api/v3/autos/orders/create (maria) | vehicle_id=obj         | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-dates","title":"Fechas inválidas","status":422,"detail":"dr
+POST /api/v3/autos/orders/create (maria) | vehicle_id=long        | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-dates","title":"Fechas inválidas","status":422,"detail":"dr
+POST /api/v3/autos/orders/create (maria) | vehicle_id=unicode     | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-dates","title":"Fechas inválidas","status":422,"detail":"dr
+POST /api/v3/autos/orders/create (maria) | vehicle_id=sqli        | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-dates","title":"Fechas inválidas","status":422,"detail":"dr
+POST /api/v3/autos/orders/create (maria) | vehicle_id=proto       | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-dates","title":"Fechas inválidas","status":422,"detail":"dr
+POST /api/v3/autos/orders/create (maria) | auto_id=num            | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-dates","title":"Fechas inválidas","status":422,"detail":"dr
+POST /api/v3/autos/orders/create (maria) | auto_id=neg            | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-dates","title":"Fechas inválidas","status":422,"detail":"dr
+POST /api/v3/autos/orders/create (maria) | auto_id=float          | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-dates","title":"Fechas inválidas","status":422,"detail":"dr
+POST /api/v3/autos/orders/create (maria) | auto_id=bool           | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-dates","title":"Fechas inválidas","status":422,"detail":"dr
+POST /api/v3/autos/orders/create (maria) | auto_id=nul            | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-dates","title":"Fechas inválidas","status":422,"detail":"dr
+POST /api/v3/autos/orders/create (maria) | auto_id=empty          | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-dates","title":"Fechas inválidas","status":422,"detail":"dr
+POST /api/v3/autos/orders/create (maria) | auto_id=arr            | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-dates","title":"Fechas inválidas","status":422,"detail":"dr
+POST /api/v3/autos/orders/create (maria) | auto_id=arrObj         | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-dates","title":"Fechas inválidas","status":422,"detail":"dr
+POST /api/v3/autos/orders/create (maria) | auto_id=obj            | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-dates","title":"Fechas inválidas","status":422,"detail":"dr
+POST /api/v3/autos/orders/create (maria) | auto_id=long           | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-dates","title":"Fechas inválidas","status":422,"detail":"dr
+POST /api/v3/autos/orders/create (maria) | auto_id=unicode        | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-dates","title":"Fechas inválidas","status":422,"detail":"dr
+POST /api/v3/autos/orders/create (maria) | auto_id=sqli           | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-dates","title":"Fechas inválidas","status":422,"detail":"dr
+POST /api/v3/autos/orders/create (maria) | sin vehicle_id         | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-dates","title":"Fechas inválidas","status":422,"detail":"dr
+POST /api/v3/autos/orders/create (maria) | sin auto_id            | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-dates","title":"Fechas inválidas","status":422,"detail":"dr
+POST /api/v3/autos/orders/create (maria) | sin pickup_date        | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-dates","title":"Fechas inválidas","status":422,"detail":"dr
+POST /api/v3/autos/orders/create (maria) | sin dropoff_date       | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-dates","title":"Fechas inválidas","status":422,"detail":"dr
+POST /api/v3/autos/orders/RF-NOEXISTE/cancel (maria) | body {}                | 404 | {"type":"https://booking.epn.edu.ec/errors/order-not-found","title":"Reserva no encontrada","status":404,"deta
+POST /api/v3/autos/orders/RF-NOEXISTE/cancel (maria) | body null              | 400 | {"type":"https://booking.epn.edu.ec/errors/400","title":"Unexpected token 'n', \"null\" is not valid JSON","st
+POST /api/v3/autos/orders/RF-NOEXISTE/cancel (maria) | body []                | 404 | {"type":"https://booking.epn.edu.ec/errors/order-not-found","title":"Reserva no encontrada","status":404,"deta
+POST /api/v3/autos/orders/RF-NOEXISTE/cancel (maria) | body string            | 400 | {"type":"https://booking.epn.edu.ec/errors/400","title":"Unexpected token '\"', \"\"texto\"\" is not valid JSO
+POST /api/v3/autos/orders/RF-NOEXISTE/cancel (maria) | body number            | 400 | {"type":"https://booking.epn.edu.ec/errors/400","title":"Unexpected token '4', \"42\" is not valid JSON","stat
+POST /api/v3/autos/orders/RF-NOEXISTE/cancel (maria) | body deep(60)          | 404 | {"type":"https://booking.epn.edu.ec/errors/order-not-found","title":"Reserva no encontrada","status":404,"deta
+POST /api/v3/autos/orders/RF-NOEXISTE/cancel (maria) | campos extra           | 404 | {"type":"https://booking.epn.edu.ec/errors/order-not-found","title":"Reserva no encontrada","status":404,"deta
+POST /api/v3/autos/orders/RF-NOEXISTE/cancel (maria) | reason=num             | 404 | {"type":"https://booking.epn.edu.ec/errors/order-not-found","title":"Reserva no encontrada","status":404,"deta
+POST /api/v3/autos/orders/RF-NOEXISTE/cancel (maria) | reason=neg             | 404 | {"type":"https://booking.epn.edu.ec/errors/order-not-found","title":"Reserva no encontrada","status":404,"deta
+POST /api/v3/autos/orders/RF-NOEXISTE/cancel (maria) | reason=float           | 404 | {"type":"https://booking.epn.edu.ec/errors/order-not-found","title":"Reserva no encontrada","status":404,"deta
+POST /api/v3/autos/orders/RF-NOEXISTE/cancel (maria) | reason=bool            | 404 | {"type":"https://booking.epn.edu.ec/errors/order-not-found","title":"Reserva no encontrada","status":404,"deta
+POST /api/v3/autos/orders/RF-NOEXISTE/cancel (maria) | reason=nul             | 404 | {"type":"https://booking.epn.edu.ec/errors/order-not-found","title":"Reserva no encontrada","status":404,"deta
+POST /api/v3/autos/orders/RF-NOEXISTE/cancel (maria) | reason=empty           | 404 | {"type":"https://booking.epn.edu.ec/errors/order-not-found","title":"Reserva no encontrada","status":404,"deta
+POST /api/v3/autos/orders/RF-NOEXISTE/cancel (maria) | reason=arr             | 404 | {"type":"https://booking.epn.edu.ec/errors/order-not-found","title":"Reserva no encontrada","status":404,"deta
+POST /api/v3/autos/orders/RF-NOEXISTE/cancel (maria) | reason=arrObj          | 404 | {"type":"https://booking.epn.edu.ec/errors/order-not-found","title":"Reserva no encontrada","status":404,"deta
+POST /api/v3/autos/orders/RF-NOEXISTE/cancel (maria) | reason=obj             | 404 | {"type":"https://booking.epn.edu.ec/errors/order-not-found","title":"Reserva no encontrada","status":404,"deta
+POST /api/v3/autos/orders/RF-NOEXISTE/cancel (maria) | reason=long            | 404 | {"type":"https://booking.epn.edu.ec/errors/order-not-found","title":"Reserva no encontrada","status":404,"deta
+POST /api/v3/autos/orders/RF-NOEXISTE/cancel (maria) | reason=unicode         | 404 | {"type":"https://booking.epn.edu.ec/errors/order-not-found","title":"Reserva no encontrada","status":404,"deta
+POST /api/v3/autos/orders/RF-NOEXISTE/cancel (maria) | reason=sqli            | 404 | {"type":"https://booking.epn.edu.ec/errors/order-not-found","title":"Reserva no encontrada","status":404,"deta
+POST /api/v3/autos/orders/RF-NOEXISTE/cancel (maria) | reason=proto           | 404 | {"type":"https://booking.epn.edu.ec/errors/order-not-found","title":"Reserva no encontrada","status":404,"deta
+POST /api/v3/autos/orders/RF-NOEXISTE/cancel (maria) | sin reason             | 404 | {"type":"https://booking.epn.edu.ec/errors/order-not-found","title":"Reserva no encontrada","status":404,"deta
+POST /api/v1/auth/token | body {}                | 400 | {"type":"https://api.booking-hub.com/errors/validation-failed","title":"Petición inválida","status":400,"code"
+POST /api/v1/auth/token | body null              | 400 | {"type":"https://api.booking-hub.com/errors/400","title":"Unexpected token 'n', \"null\" is not valid JSON","s
+POST /api/v1/auth/token | body []                | 400 | {"type":"https://api.booking-hub.com/errors/validation-failed","title":"Petición inválida","status":400,"code"
+POST /api/v1/auth/token | body string            | 400 | {"type":"https://api.booking-hub.com/errors/400","title":"Unexpected token '\"', \"\"texto\"\" is not valid JS
+POST /api/v1/auth/token | body number            | 400 | {"type":"https://api.booking-hub.com/errors/400","title":"Unexpected token '4', \"42\" is not valid JSON","sta
+POST /api/v1/auth/token | body deep(60)          | 400 | {"type":"https://api.booking-hub.com/errors/validation-failed","title":"Petición inválida","status":400,"code"
+POST /api/v1/auth/token | campos extra           | 400 | {"type":"https://api.booking-hub.com/errors/validation-failed","title":"Petición inválida","status":400,"code"
+POST /api/v1/auth/token | email=num              | 401 | {"type":"https://api.booking-hub.com/errors/invalid-credentials","title":"Credenciales inválidas","status":401
+POST /api/v1/auth/token | email=neg              | 401 | {"type":"https://api.booking-hub.com/errors/invalid-credentials","title":"Credenciales inválidas","status":401
+POST /api/v1/auth/token | email=float            | 401 | {"type":"https://api.booking-hub.com/errors/invalid-credentials","title":"Credenciales inválidas","status":401
+POST /api/v1/auth/token | email=bool             | 401 | {"type":"https://api.booking-hub.com/errors/invalid-credentials","title":"Credenciales inválidas","status":401
+POST /api/v1/auth/token | email=nul              | 400 | {"type":"https://api.booking-hub.com/errors/validation-failed","title":"Petición inválida","status":400,"code"
+POST /api/v1/auth/token | email=empty            | 401 | {"type":"https://api.booking-hub.com/errors/invalid-credentials","title":"Credenciales inválidas","status":401
+POST /api/v1/auth/token | email=arr              | 400 | {"type":"https://api.booking-hub.com/errors/validation-failed","title":"Petición inválida","status":400,"code"
+POST /api/v1/auth/token | email=arrObj           | 400 | {"type":"https://api.booking-hub.com/errors/validation-failed","title":"Petición inválida","status":400,"code"
+POST /api/v1/auth/token | email=obj              | 401 | {"type":"https://api.booking-hub.com/errors/invalid-credentials","title":"Credenciales inválidas","status":401
+POST /api/v1/auth/token | email=long             | 401 | {"type":"https://api.booking-hub.com/errors/invalid-credentials","title":"Credenciales inválidas","status":401
+POST /api/v1/auth/token | email=unicode          | 500 | {"type":"https://api.booking-hub.com/errors/internal","title":"Error interno del servidor","status":500,"detai
+POST /api/v1/auth/token | email=sqli             | 401 | {"type":"https://api.booking-hub.com/errors/invalid-credentials","title":"Credenciales inválidas","status":401
+POST /api/v1/auth/token | email=proto            | 401 | {"type":"https://api.booking-hub.com/errors/invalid-credentials","title":"Credenciales inválidas","status":401
+POST /api/v1/auth/token | password=num           | 401 | {"type":"https://api.booking-hub.com/errors/invalid-credentials","title":"Credenciales inválidas","status":401
+POST /api/v1/auth/token | password=neg           | 401 | {"type":"https://api.booking-hub.com/errors/invalid-credentials","title":"Credenciales inválidas","status":401
+POST /api/v1/auth/token | password=float         | 401 | {"type":"https://api.booking-hub.com/errors/invalid-credentials","title":"Credenciales inválidas","status":401
+POST /api/v1/auth/token | password=bool          | 401 | {"type":"https://api.booking-hub.com/errors/invalid-credentials","title":"Credenciales inválidas","status":401
+POST /api/v1/auth/token | password=nul           | 400 | {"type":"https://api.booking-hub.com/errors/validation-failed","title":"Petición inválida","status":400,"code"
+POST /api/v1/auth/token | password=empty         | 401 | {"type":"https://api.booking-hub.com/errors/invalid-credentials","title":"Credenciales inválidas","status":401
+POST /api/v1/auth/token | password=arr           | 400 | {"type":"https://api.booking-hub.com/errors/validation-failed","title":"Petición inválida","status":400,"code"
+POST /api/v1/auth/token | password=arrObj        | 400 | {"type":"https://api.booking-hub.com/errors/validation-failed","title":"Petición inválida","status":400,"code"
+POST /api/v1/auth/token | password=obj           | 401 | {"type":"https://api.booking-hub.com/errors/invalid-credentials","title":"Credenciales inválidas","status":401
+POST /api/v1/auth/token | password=long          | 401 | {"type":"https://api.booking-hub.com/errors/invalid-credentials","title":"Credenciales inválidas","status":401
+POST /api/v1/auth/token | password=unicode       | 401 | {"type":"https://api.booking-hub.com/errors/invalid-credentials","title":"Credenciales inválidas","status":401
+POST /api/v1/auth/token | password=sqli          | 401 | {"type":"https://api.booking-hub.com/errors/invalid-credentials","title":"Credenciales inválidas","status":401
+POST /api/v1/auth/token | sin email              | 400 | {"type":"https://api.booking-hub.com/errors/validation-failed","title":"Petición inválida","status":400,"code"
+POST /api/v1/auth/token | sin password           | 400 | {"type":"https://api.booking-hub.com/errors/validation-failed","title":"Petición inválida","status":400,"code"
+POST /api/v3/autos/VEH-FUZZ-NOEXISTE/mantenimiento/registro (tecnico) | body {}                | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-payload","title":"Payload inválido","status":422,"detail":"
+POST /api/v3/autos/VEH-FUZZ-NOEXISTE/mantenimiento/registro (tecnico) | body null              | 400 | {"type":"https://booking.epn.edu.ec/errors/400","title":"Unexpected token 'n', \"null\" is not valid JSON","st
+POST /api/v3/autos/VEH-FUZZ-NOEXISTE/mantenimiento/registro (tecnico) | body []                | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-payload","title":"Payload inválido","status":422,"detail":"
+POST /api/v3/autos/VEH-FUZZ-NOEXISTE/mantenimiento/registro (tecnico) | body string            | 400 | {"type":"https://booking.epn.edu.ec/errors/400","title":"Unexpected token '\"', \"\"texto\"\" is not valid JSO
+POST /api/v3/autos/VEH-FUZZ-NOEXISTE/mantenimiento/registro (tecnico) | body number            | 400 | {"type":"https://booking.epn.edu.ec/errors/400","title":"Unexpected token '4', \"42\" is not valid JSON","stat
+POST /api/v3/autos/VEH-FUZZ-NOEXISTE/mantenimiento/registro (tecnico) | body deep(60)          | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-payload","title":"Payload inválido","status":422,"detail":"
+POST /api/v3/autos/VEH-FUZZ-NOEXISTE/mantenimiento/registro (tecnico) | campos extra           | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-payload","title":"Payload inválido","status":422,"detail":"
+POST /api/v3/autos/VEH-FUZZ-NOEXISTE/mantenimiento/registro (tecnico) | km=num                 | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-payload","title":"Payload inválido","status":422,"detail":"
+POST /api/v3/autos/VEH-FUZZ-NOEXISTE/mantenimiento/registro (tecnico) | km=neg                 | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-payload","title":"Payload inválido","status":422,"detail":"
+POST /api/v3/autos/VEH-FUZZ-NOEXISTE/mantenimiento/registro (tecnico) | km=float               | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-payload","title":"Payload inválido","status":422,"detail":"
+POST /api/v3/autos/VEH-FUZZ-NOEXISTE/mantenimiento/registro (tecnico) | km=bool                | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-payload","title":"Payload inválido","status":422,"detail":"
+POST /api/v3/autos/VEH-FUZZ-NOEXISTE/mantenimiento/registro (tecnico) | km=nul                 | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-payload","title":"Payload inválido","status":422,"detail":"
+POST /api/v3/autos/VEH-FUZZ-NOEXISTE/mantenimiento/registro (tecnico) | km=empty               | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-payload","title":"Payload inválido","status":422,"detail":"
+POST /api/v3/autos/VEH-FUZZ-NOEXISTE/mantenimiento/registro (tecnico) | km=arr                 | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-payload","title":"Payload inválido","status":422,"detail":"
+POST /api/v3/autos/VEH-FUZZ-NOEXISTE/mantenimiento/registro (tecnico) | km=arrObj              | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-payload","title":"Payload inválido","status":422,"detail":"
+POST /api/v3/autos/VEH-FUZZ-NOEXISTE/mantenimiento/registro (tecnico) | km=obj                 | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-payload","title":"Payload inválido","status":422,"detail":"
+POST /api/v3/autos/VEH-FUZZ-NOEXISTE/mantenimiento/registro (tecnico) | km=long                | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-payload","title":"Payload inválido","status":422,"detail":"
+POST /api/v3/autos/VEH-FUZZ-NOEXISTE/mantenimiento/registro (tecnico) | km=unicode             | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-payload","title":"Payload inválido","status":422,"detail":"
+POST /api/v3/autos/VEH-FUZZ-NOEXISTE/mantenimiento/registro (tecnico) | km=sqli                | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-payload","title":"Payload inválido","status":422,"detail":"
+POST /api/v3/autos/VEH-FUZZ-NOEXISTE/mantenimiento/registro (tecnico) | km=proto               | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-payload","title":"Payload inválido","status":422,"detail":"
+POST /api/v3/autos/VEH-FUZZ-NOEXISTE/mantenimiento/registro (tecnico) | descripcion=num        | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-payload","title":"Payload inválido","status":422,"detail":"
+POST /api/v3/autos/VEH-FUZZ-NOEXISTE/mantenimiento/registro (tecnico) | descripcion=neg        | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-payload","title":"Payload inválido","status":422,"detail":"
+POST /api/v3/autos/VEH-FUZZ-NOEXISTE/mantenimiento/registro (tecnico) | descripcion=float      | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-payload","title":"Payload inválido","status":422,"detail":"
+POST /api/v3/autos/VEH-FUZZ-NOEXISTE/mantenimiento/registro (tecnico) | descripcion=bool       | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-payload","title":"Payload inválido","status":422,"detail":"
+POST /api/v3/autos/VEH-FUZZ-NOEXISTE/mantenimiento/registro (tecnico) | descripcion=nul        | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-payload","title":"Payload inválido","status":422,"detail":"
+POST /api/v3/autos/VEH-FUZZ-NOEXISTE/mantenimiento/registro (tecnico) | descripcion=empty      | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-payload","title":"Payload inválido","status":422,"detail":"
+POST /api/v3/autos/VEH-FUZZ-NOEXISTE/mantenimiento/registro (tecnico) | descripcion=arr        | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-payload","title":"Payload inválido","status":422,"detail":"
+POST /api/v3/autos/VEH-FUZZ-NOEXISTE/mantenimiento/registro (tecnico) | descripcion=arrObj     | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-payload","title":"Payload inválido","status":422,"detail":"
+POST /api/v3/autos/VEH-FUZZ-NOEXISTE/mantenimiento/registro (tecnico) | descripcion=obj        | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-payload","title":"Payload inválido","status":422,"detail":"
+POST /api/v3/autos/VEH-FUZZ-NOEXISTE/mantenimiento/registro (tecnico) | descripcion=long       | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-payload","title":"Payload inválido","status":422,"detail":"
+POST /api/v3/autos/VEH-FUZZ-NOEXISTE/mantenimiento/registro (tecnico) | descripcion=unicode    | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-payload","title":"Payload inválido","status":422,"detail":"
+POST /api/v3/autos/VEH-FUZZ-NOEXISTE/mantenimiento/registro (tecnico) | descripcion=sqli       | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-payload","title":"Payload inválido","status":422,"detail":"
+POST /api/v3/autos/VEH-FUZZ-NOEXISTE/mantenimiento/registro (tecnico) | sin km                 | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-payload","title":"Payload inválido","status":422,"detail":"
+POST /api/v3/autos/VEH-FUZZ-NOEXISTE/mantenimiento/registro (tecnico) | sin descripcion        | 422 | {"type":"https://booking.epn.edu.ec/errors/invalid-payload","title":"Payload inválido","status":422,"detail":"
+
+===== RESUMEN FUZZ =====
+POST /api/v3/autos/search (publico) {"200":15,"400":3,"422":18}
+POST /api/v3/clientes (admin) {"400":3,"422":32}
+POST /api/v3/autos/orders/create (maria) {"400":3,"422":33}
+POST /api/v3/autos/orders/RF-NOEXISTE/cancel (maria) {"400":3,"404":18}
+POST /api/v1/auth/token {"400":15,"401":18,"500":1}
+   ANOMALIA: email=unicode -> 500 {"type":"https://api.booking-hub.com/errors/internal","title":"Error interno del servidor","status":500,"detail":"invalid byte sequence for 
+POST /api/v3/autos/VEH-FUZZ-NOEXISTE/mantenimiento/registro (tecnico) {"400":3,"422":31}
+
+Reproduccion de la anomalia:
+POST /api/v1/auth/token {"email":"a\u0000b@x.ec","password":"x"}
+-> 500 {"type":"https://api.booking-hub.com/errors/internal","title":"Error interno del servidor","status":500,"detail":"invalid byte sequence for encoding \"UTF8\": 0x00","code":"VALIDATION_FAILED"}

@@ -1,0 +1,184 @@
+
+C:\Users\HP\Downloads\booking-rentafacil\backend\src\common\database.ts
+  8:78  warning  Generic Object Injection Sink  security/detect-object-injection
+
+C:\Users\HP\Downloads\booking-rentafacil\backend\src\common\file-log.ts
+  12:11  warning  Found mkdir from package "fs/promises" with non literal argument at index 0       security/detect-non-literal-fs-filename
+  13:11  warning  Found appendFile from package "fs/promises" with non literal argument at index 0  security/detect-non-literal-fs-filename
+
+C:\Users\HP\Downloads\booking-rentafacil\backend\src\common\filters\http-exception.filter.ts
+  107:55  warning  Generic Object Injection Sink  security/detect-object-injection
+
+C:\Users\HP\Downloads\booking-rentafacil\backend\src\common\rentafacil-api-key.ts
+  75:23  warning  Function Call Object Injection Sink  security/detect-object-injection
+
+C:\Users\HP\Downloads\booking-rentafacil\backend\src\common\validaciones.ts
+   8:26  warning  Unsafe Regular Expression  security/detect-unsafe-regex
+  10:25  warning  Unsafe Regular Expression  security/detect-unsafe-regex
+  12:28  warning  Unsafe Regular Expression  security/detect-unsafe-regex
+
+C:\Users\HP\Downloads\booking-rentafacil\backend\src\main.ts
+  92:20  warning  Found readFileSync from package "fs" with non literal argument at index 0  security/detect-non-literal-fs-filename
+
+C:\Users\HP\Downloads\booking-rentafacil\backend\src\modules\autos-v2\catalogo-v2.service.ts
+   54:34  warning  Generic Object Injection Sink  security/detect-object-injection
+   54:59  warning  Generic Object Injection Sink  security/detect-object-injection
+   54:79  warning  Generic Object Injection Sink  security/detect-object-injection
+   58:22  warning  Generic Object Injection Sink  security/detect-object-injection
+   58:47  warning  Generic Object Injection Sink  security/detect-object-injection
+   58:67  warning  Generic Object Injection Sink  security/detect-object-injection
+  156:74  warning  Generic Object Injection Sink  security/detect-object-injection
+
+C:\Users\HP\Downloads\booking-rentafacil\backend\src\modules\autos-v2\problema.ts
+  27:21  warning  Generic Object Injection Sink  security/detect-object-injection
+
+C:\Users\HP\Downloads\booking-rentafacil\backend\src\modules\autos-v2\reglas.ts
+   37:15  warning  Variable Assigned to Object Injection Sink  security/detect-object-injection
+   39:28  warning  Generic Object Injection Sink               security/detect-object-injection
+   44:15  warning  Variable Assigned to Object Injection Sink  security/detect-object-injection
+   46:28  warning  Generic Object Injection Sink               security/detect-object-injection
+  165:29  warning  Generic Object Injection Sink               security/detect-object-injection
+  169:76  warning  Generic Object Injection Sink               security/detect-object-injection
+  198:15  warning  Generic Object Injection Sink               security/detect-object-injection
+  198:41  warning  Generic Object Injection Sink               security/detect-object-injection
+
+C:\Users\HP\Downloads\booking-rentafacil\backend\src\modules\autos-v2\reservas-v2.service.ts
+  119:31  warning  Function Call Object Injection Sink  security/detect-object-injection
+
+C:\Users\HP\Downloads\booking-rentafacil\backend\src\modules\autos-v2\v2.mapper.ts
+    9:49  warning  Generic Object Injection Sink  security/detect-object-injection
+   10:45  warning  Generic Object Injection Sink  security/detect-object-injection
+  166:55  warning  Generic Object Injection Sink  security/detect-object-injection
+
+C:\Users\HP\Downloads\booking-rentafacil\backend\src\modules\autos-v3\v3.ts
+  34:45  warning  Generic Object Injection Sink  security/detect-object-injection
+
+C:\Users\HP\Downloads\booking-rentafacil\backend\src\modules\autos-v3\vehiculos-v3.controller.ts
+  75:22   warning  Generic Object Injection Sink  security/detect-object-injection
+  75:47   warning  Generic Object Injection Sink  security/detect-object-injection
+  75:67   warning  Generic Object Injection Sink  security/detect-object-injection
+  75:93   warning  Generic Object Injection Sink  security/detect-object-injection
+  75:123  warning  Generic Object Injection Sink  security/detect-object-injection
+
+C:\Users\HP\Downloads\booking-rentafacil\backend\src\modules\autos\admin\admin-api.helpers.ts
+  21:26  warning  Generic Object Injection Sink  security/detect-object-injection
+  49:42  warning  Generic Object Injection Sink  security/detect-object-injection
+  49:69  warning  Generic Object Injection Sink  security/detect-object-injection
+  49:91  warning  Generic Object Injection Sink  security/detect-object-injection
+
+C:\Users\HP\Downloads\booking-rentafacil\backend\src\modules\autos\admin\admin-validaciones.ts
+  27:17  warning  Function Call Object Injection Sink  security/detect-object-injection
+  28:20  warning  Function Call Object Injection Sink  security/detect-object-injection
+  30:8   warning  Generic Object Injection Sink        security/detect-object-injection
+  34:17  warning  Function Call Object Injection Sink  security/detect-object-injection
+  35:20  warning  Function Call Object Injection Sink  security/detect-object-injection
+  38:10  warning  Generic Object Injection Sink        security/detect-object-injection
+  42:7   warning  Generic Object Injection Sink        security/detect-object-injection
+  42:36  warning  Generic Object Injection Sink        security/detect-object-injection
+  43:20  warning  Function Call Object Injection Sink  security/detect-object-injection
+  47:8   warning  Generic Object Injection Sink        security/detect-object-injection
+  80:18  warning  Function Call Object Injection Sink  security/detect-object-injection
+  80:73  warning  Function Call Object Injection Sink  security/detect-object-injection
+
+C:\Users\HP\Downloads\booking-rentafacil\backend\src\modules\autos\autos.service.ts
+  289:31  warning  Generic Object Injection Sink  security/detect-object-injection
+  289:43  warning  Generic Object Injection Sink  security/detect-object-injection
+  289:53  warning  Generic Object Injection Sink  security/detect-object-injection
+
+C:\Users\HP\Downloads\booking-rentafacil\backend\src\modules\autos\user-validaciones.ts
+  30:9   warning  Generic Object Injection Sink        security/detect-object-injection
+  31:24  warning  Function Call Object Injection Sink  security/detect-object-injection
+  35:7   warning  Generic Object Injection Sink        security/detect-object-injection
+
+C:\Users\HP\Downloads\booking-rentafacil\backend\src\modules\integracion\grpc\proto-path.ts
+  14:39  warning  Found existsSync from package "fs" with non literal argument at index 0  security/detect-non-literal-fs-filename
+
+C:\Users\HP\Downloads\booking-rentafacil\frontend\src\admin\AdminDashboard.tsx
+  15:37  warning  Generic Object Injection Sink  security/detect-object-injection
+
+C:\Users\HP\Downloads\booking-rentafacil\frontend\src\admin\ClientesAdmin.tsx
+   28:106  error    Definition for rule 'react-hooks/exhaustive-deps' was not found  react-hooks/exhaustive-deps
+  120:69   warning  Generic Object Injection Sink                                    security/detect-object-injection
+  121:72   warning  Generic Object Injection Sink                                    security/detect-object-injection
+
+C:\Users\HP\Downloads\booking-rentafacil\frontend\src\admin\MantenimientoAdmin.tsx
+  32:135  error  Definition for rule 'react-hooks/exhaustive-deps' was not found  react-hooks/exhaustive-deps
+
+C:\Users\HP\Downloads\booking-rentafacil\frontend\src\admin\MostradorAdmin.tsx
+  120:40  warning  Generic Object Injection Sink  security/detect-object-injection
+
+C:\Users\HP\Downloads\booking-rentafacil\frontend\src\admin\UsuariosAdmin.tsx
+   25:71   warning  Generic Object Injection Sink                                    security/detect-object-injection
+   25:81   warning  Generic Object Injection Sink                                    security/detect-object-injection
+   25:94   warning  Generic Object Injection Sink                                    security/detect-object-injection
+   25:104  warning  Generic Object Injection Sink                                    security/detect-object-injection
+   60:5    error    Definition for rule 'react-hooks/exhaustive-deps' was not found  react-hooks/exhaustive-deps
+   87:65   warning  Generic Object Injection Sink                                    security/detect-object-injection
+   87:78   warning  Generic Object Injection Sink                                    security/detect-object-injection
+  131:18   warning  Generic Object Injection Sink                                    security/detect-object-injection
+  132:8    warning  Generic Object Injection Sink                                    security/detect-object-injection
+  132:137  warning  Generic Object Injection Sink                                    security/detect-object-injection
+  137:21   warning  Generic Object Injection Sink                                    security/detect-object-injection
+  138:25   warning  Generic Object Injection Sink                                    security/detect-object-injection
+
+C:\Users\HP\Downloads\booking-rentafacil\frontend\src\admin\VehiculoNuevoAdmin.tsx
+  58:61  warning  Generic Object Injection Sink  security/detect-object-injection
+
+C:\Users\HP\Downloads\booking-rentafacil\frontend\src\components\CarTypeIcon.tsx
+  33:13  warning  Generic Object Injection Sink  security/detect-object-injection
+  34:20  warning  Generic Object Injection Sink  security/detect-object-injection
+
+C:\Users\HP\Downloads\booking-rentafacil\frontend\src\components\PaymentSimulatorModal.tsx
+  143:8   warning  Generic Object Injection Sink  security/detect-object-injection
+  144:73  warning  Generic Object Injection Sink  security/detect-object-injection
+  150:21  warning  Generic Object Injection Sink  security/detect-object-injection
+  151:25  warning  Generic Object Injection Sink  security/detect-object-injection
+
+C:\Users\HP\Downloads\booking-rentafacil\frontend\src\pages\CatalogoPage.tsx
+  77:5  error  Definition for rule 'react-hooks/exhaustive-deps' was not found  react-hooks/exhaustive-deps
+
+C:\Users\HP\Downloads\booking-rentafacil\frontend\src\pages\MisReservasPage.tsx
+  181:80  warning  Generic Object Injection Sink  security/detect-object-injection
+  182:31  warning  Generic Object Injection Sink  security/detect-object-injection
+  182:47  warning  Generic Object Injection Sink  security/detect-object-injection
+  182:74  warning  Generic Object Injection Sink  security/detect-object-injection
+  182:88  warning  Generic Object Injection Sink  security/detect-object-injection
+  184:54  warning  Generic Object Injection Sink  security/detect-object-injection
+  184:64  warning  Generic Object Injection Sink  security/detect-object-injection
+
+C:\Users\HP\Downloads\booking-rentafacil\frontend\src\pages\RegistroPage.tsx
+  40:65   warning  Generic Object Injection Sink  security/detect-object-injection
+  40:78   warning  Generic Object Injection Sink  security/detect-object-injection
+  65:18   warning  Generic Object Injection Sink  security/detect-object-injection
+  66:8    warning  Generic Object Injection Sink  security/detect-object-injection
+  66:137  warning  Generic Object Injection Sink  security/detect-object-injection
+  71:21   warning  Generic Object Injection Sink  security/detect-object-injection
+  72:25   warning  Generic Object Injection Sink  security/detect-object-injection
+
+C:\Users\HP\Downloads\booking-rentafacil\frontend\src\pages\VehiculoDetallePage.tsx
+  179:23  warning  Generic Object Injection Sink  security/detect-object-injection
+  181:26  warning  Generic Object Injection Sink  security/detect-object-injection
+  183:36  warning  Generic Object Injection Sink  security/detect-object-injection
+  184:38  warning  Generic Object Injection Sink  security/detect-object-injection
+  185:32  warning  Generic Object Injection Sink  security/detect-object-injection
+  354:90  warning  Generic Object Injection Sink  security/detect-object-injection
+  357:39  warning  Generic Object Injection Sink  security/detect-object-injection
+  357:54  warning  Generic Object Injection Sink  security/detect-object-injection
+  357:86  warning  Generic Object Injection Sink  security/detect-object-injection
+  357:99  warning  Generic Object Injection Sink  security/detect-object-injection
+  359:64  warning  Generic Object Injection Sink  security/detect-object-injection
+  359:76  warning  Generic Object Injection Sink  security/detect-object-injection
+
+C:\Users\HP\Downloads\booking-rentafacil\frontend\src\utils\reservas.ts
+  68:56  warning  Generic Object Injection Sink  security/detect-object-injection
+
+C:\Users\HP\Downloads\booking-rentafacil\frontend\src\utils\v2.ts
+  24:39  error  Definition for rule 'react-hooks/exhaustive-deps' was not found  react-hooks/exhaustive-deps
+
+C:\Users\HP\Downloads\booking-rentafacil\frontend\src\utils\validaciones.ts
+   7:19  warning  Unsafe Regular Expression  security/detect-unsafe-regex
+   9:18  warning  Unsafe Regular Expression  security/detect-unsafe-regex
+  11:21  warning  Unsafe Regular Expression  security/detect-unsafe-regex
+
+✖ 115 problems (5 errors, 110 warnings)
+

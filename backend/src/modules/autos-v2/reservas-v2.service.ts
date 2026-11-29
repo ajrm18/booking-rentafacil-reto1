@@ -240,7 +240,9 @@ export class ReservasV2Service {
 
   async cancelar(ref: string, body: any, ctx: Ctx, opciones: OpcionesRango = {}) {
     const o = await this.buscarOrden(ref, ctx.auth);
-    const solicitante = texto(body?.solicitante).toUpperCase() || (ctx.auth.rol === 'CLIENTE' ? 'CLIENTE' : ctx.auth.rol === 'B2B' ? 'SAGA_ORCHESTRATOR' : 'ADMIN');
+    // D05: un CLIENTE siempre queda registrado como CLIENTE (no puede declararse ADMIN ni SAGA_ORCHESTRATOR)
+    const solicitante = ctx.auth.rol === 'CLIENTE' ? 'CLIENTE'
+      : texto(body?.solicitante).toUpperCase() || (ctx.auth.rol === 'B2B' ? 'SAGA_ORCHESTRATOR' : 'ADMIN');
     if (!['CLIENTE', 'SAGA_ORCHESTRATOR', 'ADMIN'].includes(solicitante)) {
       throw invalido([{ name: 'solicitante', reason: 'Debe ser CLIENTE, SAGA_ORCHESTRATOR o ADMIN' }]);
     }

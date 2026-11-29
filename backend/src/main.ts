@@ -6,6 +6,7 @@ import { MicroserviceOptions, Transport } from '@nestjs/microservices';
 import { existsSync, readFileSync } from 'fs';
 import { join } from 'path';
 import * as yaml from 'js-yaml';
+import helmet from 'helmet';
 import { AppModule } from './app.module';
 import { configureApp, corsOptions } from './app.setup';
 import { AutosModule } from './modules/autos/autos.module';
@@ -14,7 +15,7 @@ import { grpcServidor } from './modules/integracion/grpc/grpc-estado';
 import { AppLogger, log } from './common/app-logger';
 import { DataSource } from 'typeorm';
 import { sembrarTodo } from './modules/autos/seeds/seed';
-import { rentafacilApiKey, rentafacilApiKeyGenerada } from './common/rentafacil-api-key';
+import { enmascararSecreto, rentafacilApiKey, rentafacilApiKeyGenerada } from './common/rentafacil-api-key';
 
 /**
  * Ajustes de integracion con el Booking Central (feedback Reto 2) documentados en /api/v3/docs,
@@ -179,6 +180,15 @@ async function bootstrap() {
   const app = await NestFactory.create(AppModule, { logger: new AppLogger() });
   const config = app.get(ConfigService);
 
+  // D06: headers de seguridad (HSTS, nosniff, X-Frame-Options, Referrer-Policy...) y sin X-Powered-By.
+  // Primero de la cadena para que tambien los 401 del middleware de X-API-Key los lleven.
+  // CSP/COEP apagados para no romper Swagger UI; CORP cross-origin para no bloquear a los socios.
+  app.use(helmet({
+    contentSecurityPolicy: false,
+    crossOriginEmbedderPolicy: false,
+    crossOriginResourcePolicy: { policy: 'cross-origin' },
+  }));
+
   // Prefijo /api/v1, ValidationPipe y filtro Problem Details (compartido con las pruebas e2e)
   configureApp(app);
 
@@ -265,6 +275,9 @@ async function bootstrap() {
   swaggerV3(app);
   await grpc(app);
 
+  // D02: detras del front-end de Azure, req.ip = IP real del cliente (X-Forwarded-For, 1 salto)
+  app.getHttpAdapter().getInstance().set('trust proxy', 1);
+
   // Azure App Service inyecta PORT (8080 por defecto en Linux)
   const port = Number(process.env.PORT || config.get<number>('PORT') || 8080);
   await app.listen(port, '0.0.0.0');
@@ -274,7 +287,7 @@ async function bootstrap() {
   if (rentafacilApiKeyGenerada()) {
     log.warn('STARTUP', 'RENTAFACIL_API_KEY no configurada: se genero una clave temporal (cambia en cada reinicio). Fijela en Azure -> Configuration.');
   }
-  log.info('STARTUP', `RENTAFACIL_API_KEY=${rentafacilApiKey()}`);
+  log.info('STARTUP', `RENTAFACIL_API_KEY configured: ${enmascararSecreto(rentafacilApiKey())}`);
 
   // Seed idempotente en el arranque (Azure no ejecuta scripts previos): 12 autos, usuarios demo, contrato B2B
   if (process.env.SEED_ON_START === 'true') {

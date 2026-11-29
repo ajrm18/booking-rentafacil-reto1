@@ -14,6 +14,14 @@ import { origenDe } from '../clientes/clientes.controller';
 import { HealthV3Service } from './health-v3.service';
 import { CtxV3, ReservasV3Service } from './reservas-v3.service';
 import { aV3, conRangoV3, conStockV3 } from './v3';
+import { createHash } from 'crypto';
+
+/** D08: el feed publico no expone el client_id real (SHA-256, primeros 12 hex). RabbitMQ no cambia. */
+export const hashClientId = (id: unknown): string => createHash('sha256').update(String(id)).digest('hex').slice(0, 12);
+export function ofuscarClientId<T extends Record<string, any>>(e: T): T {
+  const data = e?.data && typeof e.data === 'object' && e.data.client_id != null ? { ...e.data, client_id: hashClientId(e.data.client_id) } : e?.data;
+  return { ...e, ...(e?.client_id != null && { client_id: hashClientId(e.client_id) }), ...(data !== undefined && { data }) };
+}
 
 /**
  * Controladores de backend/contracts/autos-openapi-v3.yaml (v3.0.0) bajo /api/v3, fuera del
@@ -47,7 +55,7 @@ export class TelemetriaV3Controller {
   @Roles('ADMIN', 'MANTENIMIENTO', 'B2B')
   async eventos(@Query('limit') limit?: string, @Query('after') after?: string) {
     const { events, total } = await this.outbox.feed(Number(limit ?? 10), after || undefined);
-    return { events, metadata: { total, returned: events.length, timestamp: new Date().toISOString(), exchange: 'booking.events' } };
+    return { events: events.map((e: any) => ofuscarClientId(e)), metadata: { total, returned: events.length, timestamp: new Date().toISOString(), exchange: 'booking.events' } };
   }
 }
 
@@ -130,6 +138,7 @@ export class ReservasV3Controller {
   @Post('orders/:orderId/cancel')
   @HttpCode(200)
   @UseGuards(IdempotencyOpcionalGuard)
+  @Roles('CLIENTE', 'ADMIN', 'B2B') // D05: el tecnico (MANTENIMIENTO) no cancela reservas
   cancelar(@Param('orderId') orderId: string, @Body() body: any, @Req() req: Request) {
     return this.reservas.cancelar(orderId, body, { ...ctx(req), idempotencyKey: idempotencyKeyOpcionalDe(req) });
   }
