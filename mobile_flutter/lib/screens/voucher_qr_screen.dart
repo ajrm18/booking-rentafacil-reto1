@@ -5,8 +5,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
+import '../config/tema_app.dart';
 import '../models/reserva_item.dart';
 import '../widgets/comunes.dart';
+
+/// Colores fijos del QR, independientes del tema (requisito de legibilidad).
+const Color colorFondoQr = Color(0xFFFFFFFF);
+const Color colorModuloQr = Color(0xFF000000);
 
 /// Voucher con QR para el check-in en mostrador. El contenido del QR es el
 /// identificador real que devolvió el backend (`voucher_qr_data`, o el PNR).
@@ -37,11 +42,13 @@ class VoucherQrScreen extends StatelessWidget {
             child: Column(children: [
               if (recienCreada)
                 Card(
-                  color: Colors.green.shade50,
-                  child: const ListTile(
-                    leading: Icon(Icons.check_circle, color: Colors.green),
-                    title: Text('¡Reserva confirmada!'),
-                    subtitle: Text('Presenta este código en el mostrador al retirar el vehículo.'),
+                  color: ColoresEstado.de(context).exito.fondo,
+                  child: ListTile(
+                    textColor: ColoresEstado.de(context).exito.frente,
+                    iconColor: ColoresEstado.de(context).exito.frente,
+                    leading: const Icon(Icons.check_circle),
+                    title: const Text('¡Reserva confirmada!'),
+                    subtitle: const Text('Presenta este código en el mostrador al retirar el vehículo.'),
                   ),
                 ),
               const SizedBox(height: 8),
@@ -50,14 +57,19 @@ class VoucherQrScreen extends StatelessWidget {
               const SizedBox(height: 4),
               ChipEstadoReserva(reserva: r),
               const SizedBox(height: 16),
+              // El QR SIEMPRE es negro sobre blanco con margen blanco (zona de
+              // silencio), también en modo oscuro: invertido no lo leen los lectores.
               Container(
-                color: Colors.white,
-                padding: const EdgeInsets.all(12),
+                key: const Key('voucher_qr_fondo'),
+                color: colorFondoQr,
+                padding: const EdgeInsets.all(16),
                 child: QrImageView(
                   data: r.contenidoQr,
                   version: QrVersions.auto,
                   size: 220,
-                  backgroundColor: Colors.white,
+                  backgroundColor: colorFondoQr,
+                  eyeStyle: const QrEyeStyle(eyeShape: QrEyeShape.square, color: colorModuloQr),
+                  dataModuleStyle: const QrDataModuleStyle(dataModuleShape: QrDataModuleShape.square, color: colorModuloQr),
                   semanticsLabel: 'Código QR de la reserva ${r.pnr}',
                 ),
               ),

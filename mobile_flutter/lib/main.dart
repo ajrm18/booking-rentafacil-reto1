@@ -6,8 +6,10 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import 'config/tema_app.dart';
 import 'models/servicio_item.dart';
 import 'providers/app_state_provider.dart';
+import 'providers/tema_provider.dart';
 import 'screens/catalogo_screen.dart';
 import 'screens/detalle_screen.dart';
 import 'screens/login_screen.dart';
@@ -17,9 +19,14 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await initializeDateFormatting('es');
   Intl.defaultLocale = 'es';
+  // El tema guardado se lee antes de runApp: el primer frame ya sale correcto.
+  final temas = await TemaProvider.cargar();
   runApp(
-    ChangeNotifierProvider(
-      create: (_) => AppStateProvider()..cargarSesion(),
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider(create: (_) => AppStateProvider()..cargarSesion()),
+        ChangeNotifierProvider.value(value: temas),
+      ],
       child: const RentaFacilApp(),
     ),
   );
@@ -30,15 +37,13 @@ class RentaFacilApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tema = ThemeData(
-      useMaterial3: true,
-      colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF0B5FA5)),
-      inputDecorationTheme: const InputDecorationTheme(border: OutlineInputBorder()),
-    );
+    final modo = context.watch<TemaProvider>().modo;
     return MaterialApp(
       title: 'RentaFacil EC',
       debugShowCheckedModeBanner: false,
-      theme: tema,
+      theme: TemaApp.claro(),
+      darkTheme: TemaApp.oscuro(),
+      themeMode: modo,
       // Navegación: Login → Catálogo → Detalle → Confirmación → Voucher,
       // con "Mis Reservas" en la AppBar. Sin BottomNavigationBar.
       home: const _Inicio(),

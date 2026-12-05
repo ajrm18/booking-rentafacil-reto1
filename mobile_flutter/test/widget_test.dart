@@ -3,12 +3,18 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:mobile_flutter/config/tema_app.dart';
 import 'package:mobile_flutter/models/json_utils.dart';
 import 'package:mobile_flutter/models/reserva_item.dart';
 import 'package:mobile_flutter/models/servicio_item.dart';
+import 'package:mobile_flutter/providers/tema_provider.dart';
 import 'package:mobile_flutter/screens/confirmar_reserva_screen.dart';
 import 'package:mobile_flutter/screens/detalle_screen.dart';
+import 'package:mobile_flutter/screens/voucher_qr_screen.dart';
 import 'package:mobile_flutter/widgets/comunes.dart';
+import 'package:qr_flutter/qr_flutter.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 // Fragmentos con la forma real de las respuestas de producción
 // (GET /api/v3/autos y GET /api/v3/autos/orders, noviembre de 2026).
@@ -177,5 +183,64 @@ void main() {
     expect(find.text('No hay vehículos'), findsOneWidget);
     await tester.tap(find.text('Reintentar'));
     expect(reintentos, 1);
+  });
+
+  group('Tema (claro / oscuro / sistema)', () {
+    setUp(() => SharedPreferences.setMockInitialValues({}));
+
+    test('por defecto sigue al sistema', () async {
+      expect(TemaProvider().modo, ThemeMode.system);
+      expect((await TemaProvider.cargar()).modo, ThemeMode.system);
+      expect(TemaProvider.modoDesdeTexto('valor-raro'), ThemeMode.system);
+    });
+
+    test('la preferencia se guarda y se vuelve a leer', () async {
+      final temas = await TemaProvider.cargar();
+      var avisos = 0;
+      temas.addListener(() => avisos++);
+      await temas.cambiar(ThemeMode.dark);
+      expect(temas.modo, ThemeMode.dark);
+      expect(avisos, 1, reason: 'el cambio se aplica al instante');
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString(TemaProvider.clave), 'dark');
+      expect((await TemaProvider.cargar()).modo, ThemeMode.dark);
+
+      await temas.cambiar(ThemeMode.light);
+      expect((await TemaProvider.cargar()).modo, ThemeMode.light);
+      await temas.cambiar(ThemeMode.system);
+      expect((await TemaProvider.cargar()).modo, ThemeMode.system);
+    });
+
+    test('claro y oscuro salen de la misma semilla', () {
+      expect(TemaApp.claro().colorScheme.brightness, Brightness.light);
+      expect(TemaApp.oscuro().colorScheme.brightness, Brightness.dark);
+      expect(TemaApp.claro().colorScheme.primary,
+          ColorScheme.fromSeed(seedColor: TemaApp.semilla).primary);
+      expect(TemaApp.oscuro().colorScheme.primary,
+          ColorScheme.fromSeed(seedColor: TemaApp.semilla, brightness: Brightness.dark).primary);
+    });
+  });
+
+  testWidgets('voucher: QR negro sobre blanco también en tema oscuro', (tester) async {
+    await initializeDateFormatting('es');
+    await tester.pumpWidget(MaterialApp(
+      theme: TemaApp.claro(),
+      darkTheme: TemaApp.oscuro(),
+      themeMode: ThemeMode.dark,
+      home: VoucherQrScreen(reserva: ReservaItem.fromJson(ordenReal), recienCreada: true),
+    ));
+    await tester.pumpAndSettle();
+
+    final contexto = tester.element(find.byType(VoucherQrScreen));
+    expect(Theme.of(contexto).brightness, Brightness.dark);
+
+    final fondo = tester.widget<Container>(find.byKey(const Key('voucher_qr_fondo')));
+    expect(fondo.color, const Color(0xFFFFFFFF));
+    expect((fondo.padding as EdgeInsets).left, greaterThan(0), reason: 'margen blanco alrededor');
+
+    final qr = tester.widget<QrImageView>(find.byType(QrImageView));
+    expect(qr.backgroundColor, const Color(0xFFFFFFFF));
+    expect(qr.eyeStyle.color, const Color(0xFF000000));
+    expect(qr.dataModuleStyle.color, const Color(0xFF000000));
   });
 }

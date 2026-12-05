@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../config/api_config.dart';
+import '../config/tema_app.dart';
 
 import '../models/reserva_item.dart';
 import '../models/servicio_item.dart';
@@ -123,30 +124,27 @@ class BadgeDisponibilidad extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final esquema = Theme.of(context).colorScheme;
-    late final String texto;
-    late final Color fondo;
-    late final Color frente;
-    late final IconData icono;
+    final colores = ColoresEstado.de(context);
+    final String texto;
+    final ParColor par;
+    final IconData icono;
     if (vehiculo.enInspeccion) {
       final fin = vehiculo.finCooldown;
       texto = fin != null
           ? 'En inspección técnica — disponible a las ${formatoHora(fin)}'
           : 'En inspección técnica';
-      fondo = Colors.amber.shade100;
-      frente = Colors.brown.shade900;
+      par = colores.aviso;
       icono = Icons.cleaning_services;
     } else if (vehiculo.enMantenimiento) {
       texto = 'En mantenimiento';
-      fondo = esquema.errorContainer;
-      frente = esquema.onErrorContainer;
+      par = colores.peligro;
       icono = Icons.build;
     } else {
       texto = 'Disponible';
-      fondo = Colors.green.shade100;
-      frente = Colors.green.shade900;
+      par = colores.exito;
       icono = Icons.check_circle;
     }
+    final (fondo, frente) = (par.fondo, par.frente);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(color: fondo, borderRadius: BorderRadius.circular(12)),
@@ -166,12 +164,13 @@ class ChipEstadoReserva extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (Color fondo, Color frente) = switch (reserva.estado) {
-      EstadoReserva.confirmada => (Colors.green.shade100, Colors.green.shade900),
-      EstadoReserva.asistida => (Colors.blue.shade100, Colors.blue.shade900),
-      EstadoReserva.finalizada => (Colors.grey.shade300, Colors.grey.shade900),
-      EstadoReserva.cancelada => (Colors.red.shade100, Colors.red.shade900),
-      EstadoReserva.desconocido => (Colors.orange.shade100, Colors.orange.shade900),
+    final colores = ColoresEstado.de(context);
+    final (:fondo, :frente) = switch (reserva.estado) {
+      EstadoReserva.confirmada => colores.exito,
+      EstadoReserva.asistida => colores.info,
+      EstadoReserva.finalizada => colores.neutro,
+      EstadoReserva.cancelada => colores.peligro,
+      EstadoReserva.desconocido => colores.aviso,
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),

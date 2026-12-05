@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import '../config/api_config.dart';
 import '../providers/app_state_provider.dart';
 import '../services/api_service.dart';
+import '../widgets/selector_tema.dart';
 
 /// Login del cliente contra `POST /api/v1/auth/token`. El JWT se guarda en
 /// shared_preferences y viaja como `Authorization: Bearer` en las rutas protegidas.
@@ -53,6 +54,7 @@ class _LoginScreenState extends State<LoginScreen> {
     final aviso = context.watch<AppStateProvider>().avisoSesion;
     final tema = Theme.of(context);
     return Scaffold(
+      appBar: AppBar(actions: const [MenuOpciones()]),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(

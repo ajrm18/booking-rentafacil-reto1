@@ -10,6 +10,7 @@ import '../config/api_config.dart';
 import '../models/servicio_item.dart';
 import '../providers/app_state_provider.dart';
 import '../widgets/comunes.dart';
+import '../widgets/selector_tema.dart';
 import 'login_screen.dart';
 
 /// Catálogo en vivo (GET /api/v3/autos): cuatro estados (cargando, error,
@@ -55,6 +56,7 @@ class _CatalogoScreenState extends State<CatalogoScreen> {
             label: const Text('Mis Reservas'),
           ),
           const BotonCerrarSesion(),
+          const MenuOpciones(),
         ],
       ),
       body: estado.cargandoCatalogo && items.isEmpty
