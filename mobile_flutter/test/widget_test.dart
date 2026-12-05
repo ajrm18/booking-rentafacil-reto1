@@ -90,6 +90,24 @@ void main() {
       expect(v.enInspeccion, isTrue);
       expect(v.reservable, isFalse);
     });
+
+    test('fotos: usa images[] si falta foto_url y normaliza URLs', () {
+      final v = VehiculoItem.fromJson({
+        'vehicle_id': 'VEH-X',
+        'foto_url': null,
+        'images': ['http://cdn.ejemplo.com/a.jpg', {'url': '/uploads/b.jpg'}, ''],
+      });
+      expect(v.imagenes, ['https://cdn.ejemplo.com/a.jpg', 'https://rentafacil-autos-api.azurewebsites.net/uploads/b.jpg']);
+      expect(v.fotoUrl, 'https://cdn.ejemplo.com/a.jpg');
+    });
+
+    test('fotos: sin URL utilizable no inventa una', () {
+      final v = VehiculoItem.fromJson({'vehicle_id': 'VEH-Y', 'foto_url': '', 'images': []});
+      expect(v.fotoUrl, isNull);
+      expect(resolverUrlImagen('//x.com/c.jpg'), 'https://x.com/c.jpg');
+      expect(resolverUrlImagen('ftp://x.com/c.jpg'), isNull);
+      expect(resolverUrlImagen('img/d.jpg', origen: 'https://api.test'), 'https://api.test/img/d.jpg');
+    });
   });
 
   group('ReservaItem', () {

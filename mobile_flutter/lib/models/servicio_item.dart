@@ -1,4 +1,23 @@
+import '../config/api_config.dart';
 import 'json_utils.dart';
+
+/// Normaliza la URL de una foto como la usa el navegador en la web:
+/// - absoluta https: se usa tal cual;
+/// - absoluta http: se pasa a https (Android bloquea cleartext);
+/// - protocolo relativo (`//host/...`): se completa con https;
+/// - relativa (`/uploads/...`): se resuelve contra el origen de la API.
+/// Devuelve null si no hay URL utilizable (la UI muestra "imagen no disponible").
+String? resolverUrlImagen(String? cruda, {String? origen}) {
+  final url = cruda?.trim();
+  if (url == null || url.isEmpty) return null;
+  if (url.startsWith('https://')) return url;
+  if (url.startsWith('http://')) return 'https://${url.substring(7)}';
+  if (url.startsWith('//')) return 'https:$url';
+  if (url.contains('://') || url.startsWith('data:')) return null;
+  final base = origen ?? ApiConfig.origen;
+  if (base.isEmpty) return null;
+  return Uri.parse('$base/').resolve(url).toString();
+}
 
 /// Vehículo del catálogo (schema `AutoVehiculoCardV2` del contrato v3).
 /// Es el "ServicioItem" de la guía RDA3 adaptado al vertical AUTOS.
@@ -62,12 +81,13 @@ class VehiculoItem {
     final fotos = json['images'] ?? json['fotos'] ?? json['imagenes'] ?? json['photos'];
     if (fotos is List) {
       for (final f in fotos) {
-        final url = f is Map ? f['url']?.toString() : f?.toString();
-        if (url != null && url.startsWith('http')) imagenes.add(url);
+        final url = resolverUrlImagen(f is Map ? (f['url'] ?? f['image_url'])?.toString() : f?.toString());
+        if (url != null && !imagenes.contains(url)) imagenes.add(url);
       }
     }
-    String? foto = firstString(json, const ['foto_url', 'imagen_url', 'image_url', 'main_image_url']);
-    if (foto == null || !foto.startsWith('http')) foto = imagenes.isNotEmpty ? imagenes.first : null;
+    // foto_url es la principal; si falta o no es utilizable se usa images[0].
+    final foto = resolverUrlImagen(firstString(json, const ['foto_url', 'imagen_url', 'image_url', 'main_image_url'])) ??
+        (imagenes.isNotEmpty ? imagenes.first : null);
 
     final prov = mapOf(json, 'proveedor');
     final agencia = mapOf(json, 'agencia');

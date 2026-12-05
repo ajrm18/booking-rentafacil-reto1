@@ -25,6 +25,19 @@ class ApiConfig {
   /// Sondeo silencioso del catálogo y de "Mis reservas".
   static const Duration intervaloSondeo = Duration(seconds: 12);
 
+  /// Origen de la API (esquema + host), para resolver rutas de imagen relativas.
+  static String get origen {
+    final uri = Uri.parse(baseUrl);
+    return uri.hasAuthority ? '${uri.scheme}://${uri.authority}' : '';
+  }
+
+  /// User-Agent descriptivo para descargar fotos. Wikimedia Commons (origen de
+  /// la mayoría de las fotos) limita con HTTP 429 a clientes con el agente
+  /// genérico `Dart/x (dart:io)` según su política de robots
+  /// (https://w.wiki/4wJS); los navegadores no tienen ese problema.
+  static const String userAgentImagenes =
+      'RentaFacilMobile/1.0 (https://booking-rentafacil-reto1.vercel.app) Flutter';
+
   /// Ventana mínima de cancelación (regla del backend, que tiene la última palabra).
   static const int horasMinimasCancelacion = 24;
 }

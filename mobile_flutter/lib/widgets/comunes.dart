@@ -4,6 +4,8 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../config/api_config.dart';
+
 import '../models/reserva_item.dart';
 import '../models/servicio_item.dart';
 
@@ -57,30 +59,59 @@ class EstadoVacio extends StatelessWidget {
   }
 }
 
-/// Imagen de red con respaldo cuando no hay foto o falla la descarga.
+/// Imagen de red con indicador de carga e icono de "imagen no disponible"
+/// cuando no hay foto o la descarga falla (nunca se usa una foto de relleno).
 class FotoVehiculo extends StatelessWidget {
   final String? url;
   final double? width;
   final double? height;
   const FotoVehiculo({super.key, required this.url, this.width, this.height});
 
+  Widget _marco(BuildContext context, Widget hijo) => Container(
+        width: width,
+        height: height,
+        color: Theme.of(context).colorScheme.surfaceContainerHighest,
+        alignment: Alignment.center,
+        child: hijo,
+      );
+
+  Widget _noDisponible(BuildContext context) => _marco(
+        context,
+        Semantics(
+          label: 'Imagen no disponible',
+          child: Icon(Icons.image_not_supported_outlined, size: 36, color: Theme.of(context).colorScheme.outline),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
-    final respaldo = Container(
-      width: width,
-      height: height,
-      color: Theme.of(context).colorScheme.surfaceContainerHighest,
-      alignment: Alignment.center,
-      child: const Icon(Icons.directions_car, size: 40),
-    );
-    if (url == null) return respaldo;
+    if (url == null) return _noDisponible(context);
+    final dpr = MediaQuery.devicePixelRatioOf(context);
     return Image.network(
       url!,
       width: width,
       height: height,
       fit: BoxFit.cover,
-      errorBuilder: (_, __, ___) => respaldo,
-      loadingBuilder: (_, child, progreso) => progreso == null ? child : respaldo,
+      // Wikimedia responde 429 al agente genérico de Dart: se identifica la app.
+      headers: const {'User-Agent': ApiConfig.userAgentImagenes},
+      // Decodifica al tamaño mostrado (las fotos vienen a 1280 px).
+      cacheWidth: width != null ? (width! * dpr).round() : null,
+      loadingBuilder: (context, child, progreso) {
+        if (progreso == null) return child;
+        final total = progreso.expectedTotalBytes;
+        return _marco(
+          context,
+          SizedBox(
+            width: 24,
+            height: 24,
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              value: total != null && total > 0 ? progreso.cumulativeBytesLoaded / total : null,
+            ),
+          ),
+        );
+      },
+      errorBuilder: (context, _, __) => _noDisponible(context),
     );
   }
 }

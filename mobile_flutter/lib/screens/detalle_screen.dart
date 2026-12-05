@@ -299,7 +299,7 @@ class _DetalleScreenState extends State<DetalleScreen> {
                       const Divider(),
                       _Fila('Total estimado', formatoMoneda(total, v.moneda), destacado: true),
                       const SizedBox(height: 4),
-                      Text('El backend confirma el total final (puede aplicar recargo por edad del conductor).',
+                      Text('El total final se confirma al reservar (puede aplicar recargo por edad del conductor).',
                           style: tema.textTheme.bodySmall),
                     ],
                     const SizedBox(height: 16),

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kDebugMode;
 // Flutter 3.47+ mueve Material a package:material_ui, que exige intl ^0.20; la guía RDA3
 // fija intl ^0.19.0, así que se mantiene la librería Material del SDK (sigue funcionando).
 // ignore: deprecated_member_use
@@ -115,12 +116,15 @@ class _LoginScreenState extends State<LoginScreen> {
                             ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))
                             : const Text('Ingresar'),
                       ),
-                      const SizedBox(height: 24),
-                      Text(
-                        'API: ${ApiConfig.baseUrl}',
-                        textAlign: TextAlign.center,
-                        style: tema.textTheme.bodySmall,
-                      ),
+                      // Dato técnico: solo en builds de desarrollo, nunca en release.
+                      if (kDebugMode) ...[
+                        const SizedBox(height: 24),
+                        Text(
+                          'API: ${ApiConfig.baseUrl}',
+                          textAlign: TextAlign.center,
+                          style: tema.textTheme.bodySmall,
+                        ),
+                      ],
                     ],
                   ),
                 ),

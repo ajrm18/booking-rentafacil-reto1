@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:http/http.dart' as http;
 import 'package:uuid/uuid.dart';
 
@@ -96,10 +97,12 @@ class ApiService {
       try {
         return jsonDecode(body);
       } catch (_) {
-        throw ApiException(res.statusCode, 'La API respondió un formato inesperado.');
+        throw ApiException(res.statusCode, 'El servidor respondió de forma inesperada. Intenta de nuevo.');
       }
     }
-    String mensaje = 'Error del servidor (HTTP ${res.statusCode}).';
+    String mensaje = kDebugMode
+        ? 'Error del servidor (HTTP ${res.statusCode}).'
+        : 'El servidor no pudo procesar la solicitud. Intenta de nuevo más tarde.';
     Map<String, dynamic> problema = const {};
     try {
       final d = jsonDecode(body);
@@ -132,9 +135,9 @@ class ApiService {
   /// Traduce cualquier error a un texto para el usuario.
   static String mensajeDeError(Object e) {
     if (e is ApiException) return e.mensaje;
-    if (e is TimeoutException) return 'La API tardó demasiado en responder. Revisa tu conexión y reintenta.';
-    if (e is http.ClientException) return 'Sin conexión con la API. Revisa tu conexión a Internet y reintenta.';
-    return 'Ocurrió un error inesperado: $e';
+    if (e is TimeoutException) return 'El servidor tardó demasiado en responder. Revisa tu conexión y reintenta.';
+    if (e is http.ClientException) return 'Sin conexión con el servidor. Revisa tu conexión a Internet y reintenta.';
+    return kDebugMode ? 'Ocurrió un error inesperado: $e' : 'Ocurrió un error inesperado. Intenta de nuevo.';
   }
 
   // ---------------------------------------------------------------------------
