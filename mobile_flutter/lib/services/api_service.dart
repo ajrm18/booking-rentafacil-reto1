@@ -174,8 +174,16 @@ class ApiService {
   // ---------------------------------------------------------------------------
 
   /// Catálogo. Lanza ApiException o TimeoutException: la PANTALLA decide qué mostrar.
-  static Future<List<VehiculoItem>> getCatalogo() async {
-    final res = await cliente.get(_v3('/autos'), headers: _headers()).timeout(ApiConfig.timeoutLectura);
+  /// [category] y [transmission] son los query params opcionales del contrato v3
+  /// (`ALL` o null = sin filtro, no se envían).
+  static Future<List<VehiculoItem>> getCatalogo({String? category, String? transmission}) async {
+    final query = <String, String>{
+      if (category != null && category != 'ALL') 'category': category,
+      if (transmission != null && transmission != 'ALL') 'transmission': transmission,
+    };
+    final res = await cliente
+        .get(_v3('/autos', query.isEmpty ? null : query), headers: _headers())
+        .timeout(ApiConfig.timeoutLectura);
     final items = <VehiculoItem>[];
     for (final json in extraerLista(_decodificar(res))) {
       try {

@@ -9,6 +9,7 @@ import 'package:provider/provider.dart';
 import '../config/api_config.dart';
 import '../providers/app_state_provider.dart';
 import '../widgets/comunes.dart';
+import '../widgets/filtros_catalogo.dart';
 import '../widgets/selector_tema.dart';
 import '../widgets/tarjeta_vehiculo.dart';
 import 'login_screen.dart';
@@ -43,7 +44,8 @@ class _CatalogoScreenState extends State<CatalogoScreen> {
   @override
   Widget build(BuildContext context) {
     final estado = context.watch<AppStateProvider>();
-    final items = estado.catalogo;
+    // Lo recibido con los filtros del servidor + la búsqueda local por marca/modelo.
+    final items = estado.catalogoVisible;
     final nombre = estado.sesion?.nombre;
 
     return Scaffold(
@@ -55,38 +57,67 @@ class _CatalogoScreenState extends State<CatalogoScreen> {
           MenuOpciones(),
         ],
       ),
-      body: estado.cargandoCatalogo && items.isEmpty
-          ? const Center(child: CircularProgressIndicator())
-          : RefreshIndicator(
-              onRefresh: estado.cargarCatalogo,
-              child: Builder(builder: (context) {
-                final encabezado = Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-                  child: Text(
-                    [
-                      if (nombre != null) 'Hola, $nombre.',
-                      items.isEmpty ? '' : '${items.length} vehículos publicados',
-                    ].where((s) => s.isNotEmpty).join(' '),
-                    style: Theme.of(context).textTheme.titleSmall,
-                  ),
-                );
-                if (items.isEmpty) {
-                  return ListView(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    children: [
-                      encabezado,
-                      EstadoVacio(
-                        error: estado.errorCatalogo,
-                        mensajeVacio: 'No hay vehículos disponibles en este momento.',
-                        onReintentar: estado.cargarCatalogo,
-                      ),
-                    ],
-                  );
-                }
-                // 1 / 2 / 3 / 4 columnas según el ancho (ver columnasCatalogo).
-                return GridCatalogo(items: items);
-              }),
+      body: Column(children: [
+        // Filtros fijos arriba: siempre accesibles al hacer scroll de la lista.
+        FiltrosCatalogo(
+          categoria: estado.filtroCategoria,
+          transmision: estado.filtroTransmision,
+          busqueda: estado.busqueda,
+          encontrados: items.length,
+          hayFiltros: estado.hayFiltros,
+          cargando: estado.cargandoCatalogo && estado.catalogo.isNotEmpty,
+          onCategoria: (c) => estado.aplicarFiltros(categoria: c),
+          onTransmision: (t) => estado.aplicarFiltros(transmision: t),
+          onBusqueda: estado.cambiarBusqueda,
+          onLimpiar: estado.limpiarFiltros,
+        ),
+        // Si falla la red con datos en pantalla, se avisa sin borrar la lista.
+        if (estado.errorCatalogo != null && items.isNotEmpty)
+          Material(
+            color: Theme.of(context).colorScheme.errorContainer,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 8, 4),
+              child: Row(children: [
+                Expanded(
+                  child: Text(estado.errorCatalogo!,
+                      style: TextStyle(color: Theme.of(context).colorScheme.onErrorContainer)),
+                ),
+                TextButton(onPressed: estado.cargarCatalogo, child: const Text('Reintentar')),
+              ]),
             ),
+          ),
+        Expanded(
+          child: estado.cargandoCatalogo && estado.catalogo.isEmpty
+              ? const Center(child: CircularProgressIndicator())
+              : RefreshIndicator(
+                  onRefresh: estado.cargarCatalogo,
+                  child: Builder(builder: (context) {
+                    if (items.isEmpty) {
+                      return ListView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        children: [
+                          if (nombre != null)
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                              child: Text('Hola, $nombre.', style: Theme.of(context).textTheme.titleSmall),
+                            ),
+                          if (estado.errorCatalogo == null && estado.hayFiltros)
+                            SinResultadosFiltros(onLimpiar: estado.limpiarFiltros)
+                          else
+                            EstadoVacio(
+                              error: estado.errorCatalogo,
+                              mensajeVacio: 'No hay vehículos disponibles en este momento.',
+                              onReintentar: estado.cargarCatalogo,
+                            ),
+                        ],
+                      );
+                    }
+                    // 1 / 2 / 3 / 4 columnas según el ancho (ver columnasCatalogo).
+                    return GridCatalogo(items: items);
+                  }),
+                ),
+        ),
+      ]),
     );
   }
 }

@@ -102,14 +102,43 @@ class AppStateProvider extends ChangeNotifier {
   String? _errorCatalogo;
   DateTime? _catalogoActualizado;
 
+  /// Filtros del servidor (query params de GET /autos del contrato v3).
+  String _filtroCategoria = 'ALL';
+  String _filtroTransmision = 'ALL';
+
+  /// Búsqueda local por marca/modelo sobre la lista ya recibida.
+  String _busqueda = '';
+
+  /// Versión de los filtros del catálogo: una respuesta pedida con filtros
+  /// viejos (p. ej. el sondeo de 12 s en vuelo) se descarta (anti-stale).
+  int _epochCatalogo = 0;
+
   List<VehiculoItem> get catalogo => _catalogo;
   bool get cargandoCatalogo => _cargandoCatalogo;
   String? get errorCatalogo => _errorCatalogo;
   DateTime? get catalogoActualizado => _catalogoActualizado;
 
+  String get filtroCategoria => _filtroCategoria;
+  String get filtroTransmision => _filtroTransmision;
+  String get busqueda => _busqueda;
+  bool get hayFiltros => _filtroCategoria != 'ALL' || _filtroTransmision != 'ALL' || _busqueda.trim().isNotEmpty;
+
+  /// Catálogo que se muestra: lo que devolvió el servidor con los filtros,
+  /// más la búsqueda local (sin distinguir mayúsculas ni tildes).
+  List<VehiculoItem> get catalogoVisible {
+    final q = normalizarBusqueda(_busqueda);
+    if (q.isEmpty) return _catalogo;
+    return _catalogo
+        .where((v) => normalizarBusqueda([v.marca, v.modelo, v.nombre].whereType<String>().join(' ')).contains(q))
+        .toList();
+  }
+
   /// [silencioso]: sondeo de fondo; si falla conserva lo último real recibido.
-  Future<void> cargarCatalogo({bool silencioso = false}) async {
-    if (_catalogoEnCurso) return; // no solapar peticiones
+  Future<void> cargarCatalogo({bool silencioso = false}) => _pedirCatalogo(silencioso: silencioso);
+
+  Future<void> _pedirCatalogo({bool silencioso = false, bool forzar = false}) async {
+    if (_catalogoEnCurso && !forzar) return; // no solapar peticiones con los mismos filtros
+    final epoch = _epochCatalogo;
     _catalogoEnCurso = true;
     if (!silencioso) {
       _cargandoCatalogo = true;
@@ -117,16 +146,50 @@ class AppStateProvider extends ChangeNotifier {
       notifyListeners();
     }
     try {
-      _catalogo = await ApiService.getCatalogo();
+      final datos = await ApiService.getCatalogo(category: _filtroCategoria, transmission: _filtroTransmision);
+      if (epoch != _epochCatalogo) return; // pedida con filtros viejos: se descarta
+      _catalogo = datos;
       _errorCatalogo = null;
       _catalogoActualizado = DateTime.now();
     } catch (e) {
+      if (epoch != _epochCatalogo) return;
       if (!silencioso) _errorCatalogo = 'No se pudo cargar el catálogo. ${ApiService.mensajeDeError(e)}';
     } finally {
-      _catalogoEnCurso = false;
-      _cargandoCatalogo = false;
-      notifyListeners();
+      // Solo la petición vigente libera el indicador (la vieja no pisa a la nueva).
+      if (epoch == _epochCatalogo) {
+        _catalogoEnCurso = false;
+        _cargandoCatalogo = false;
+        notifyListeners();
+      }
     }
+  }
+
+  /// Cambia los filtros del servidor y vuelve a pedir GET /autos. La lista
+  /// actual se conserva en pantalla mientras llega la nueva.
+  Future<void> aplicarFiltros({String? categoria, String? transmision}) {
+    final nuevaCategoria = categoria ?? _filtroCategoria;
+    final nuevaTransmision = transmision ?? _filtroTransmision;
+    if (nuevaCategoria == _filtroCategoria && nuevaTransmision == _filtroTransmision) return Future.value();
+    _filtroCategoria = nuevaCategoria;
+    _filtroTransmision = nuevaTransmision;
+    _epochCatalogo++;
+    return _pedirCatalogo(forzar: true);
+  }
+
+  void cambiarBusqueda(String texto) {
+    if (texto == _busqueda) return;
+    _busqueda = texto;
+    notifyListeners();
+  }
+
+  /// Quita todos los filtros; solo vuelve a pedir si había filtros del servidor.
+  Future<void> limpiarFiltros() {
+    _busqueda = '';
+    if (_filtroCategoria == 'ALL' && _filtroTransmision == 'ALL') {
+      notifyListeners();
+      return Future.value();
+    }
+    return aplicarFiltros(categoria: 'ALL', transmision: 'ALL');
   }
 
   // ---------------------------------------------------------- Mis reservas
@@ -205,4 +268,17 @@ class AppStateProvider extends ChangeNotifier {
     _reservas = [r, ..._reservas.where((x) => x.orderId != r.orderId)];
     notifyListeners();
   }
+}
+
+/// Minúsculas y sin tildes, para buscar "citroen" y encontrar "Citroën".
+String normalizarBusqueda(String texto) {
+  const con = 'áàäâãéèëêíìïîóòöôõúùüûñç';
+  const sin = 'aaaaaeeeeiiiiooooouuuunc';
+  final b = StringBuffer();
+  for (final r in texto.toLowerCase().trim().runes) {
+    final c = String.fromCharCode(r);
+    final i = con.indexOf(c);
+    b.write(i >= 0 ? sin[i] : c);
+  }
+  return b.toString();
 }
