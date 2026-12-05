@@ -11,7 +11,7 @@ import '../models/reserva_item.dart';
 import '../models/servicio_item.dart';
 
 /// Ancho máximo del contenido: la app se ve bien en teléfono, tablet y web.
-const double anchoMaximo = 760;
+const double anchoMaximo = 700;
 
 String formatoMoneda(double? valor, [String moneda = 'USD']) {
   if (valor == null) return 'Precio no disponible';
@@ -62,11 +62,22 @@ class EstadoVacio extends StatelessWidget {
 
 /// Imagen de red con indicador de carga e icono de "imagen no disponible"
 /// cuando no hay foto o la descarga falla (nunca se usa una foto de relleno).
+/// Con [BoxFit.contain] el auto se ve completo y el espacio sobrante queda con
+/// el fondo neutro del tema (surfaceContainerHighest), en claro y en oscuro.
 class FotoVehiculo extends StatelessWidget {
   final String? url;
   final double? width;
   final double? height;
-  const FotoVehiculo({super.key, required this.url, this.width, this.height});
+  final BoxFit fit;
+  final Alignment alignment;
+  const FotoVehiculo({
+    super.key,
+    required this.url,
+    this.width,
+    this.height,
+    this.fit = BoxFit.cover,
+    this.alignment = Alignment.center,
+  });
 
   Widget _marco(BuildContext context, Widget hijo) => Container(
         width: width,
@@ -88,15 +99,19 @@ class FotoVehiculo extends StatelessWidget {
   Widget build(BuildContext context) {
     if (url == null) return _noDisponible(context);
     final dpr = MediaQuery.devicePixelRatioOf(context);
-    return Image.network(
+    final anchoLogico = width ?? MediaQuery.sizeOf(context).width;
+    return ColoredBox(
+      color: Theme.of(context).colorScheme.surfaceContainerHighest,
+      child: Image.network(
       url!,
       width: width,
       height: height,
-      fit: BoxFit.cover,
+      fit: fit,
+      alignment: alignment,
       // Wikimedia responde 429 al agente genérico de Dart: se identifica la app.
       headers: const {'User-Agent': ApiConfig.userAgentImagenes},
       // Decodifica al tamaño mostrado (las fotos vienen a 1280 px).
-      cacheWidth: width != null ? (width! * dpr).round() : null,
+      cacheWidth: (anchoLogico * dpr).round(),
       loadingBuilder: (context, child, progreso) {
         if (progreso == null) return child;
         final total = progreso.expectedTotalBytes;
@@ -113,7 +128,89 @@ class FotoVehiculo extends StatelessWidget {
         );
       },
       errorBuilder: (context, _, __) => _noDisponible(context),
+      ),
     );
+  }
+}
+
+/// Fotos del vehículo en un PageView con indicador de puntos. Cada foto va
+/// completa (BoxFit.contain) en un marco 16:10 con fondo neutro del tema.
+class GaleriaFotos extends StatefulWidget {
+  final List<String> urls;
+  const GaleriaFotos({super.key, required this.urls});
+
+  @override
+  State<GaleriaFotos> createState() => _GaleriaFotosState();
+}
+
+class _GaleriaFotosState extends State<GaleriaFotos> {
+  final _paginas = PageController();
+  int _actual = 0;
+
+  @override
+  void dispose() {
+    _paginas.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final urls = widget.urls;
+    if (urls.length <= 1) {
+      return AspectRatio(
+        aspectRatio: 16 / 10,
+        child: FotoVehiculo(url: urls.isEmpty ? null : urls.first, fit: BoxFit.contain),
+      );
+    }
+    final esquema = Theme.of(context).colorScheme;
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      AspectRatio(
+        aspectRatio: 16 / 10,
+        child: PageView.builder(
+          controller: _paginas,
+          itemCount: urls.length,
+          onPageChanged: (i) => setState(() => _actual = i),
+          itemBuilder: (_, i) => Semantics(
+            label: 'Foto ${i + 1} de ${urls.length}',
+            child: FotoVehiculo(url: urls[i], fit: BoxFit.contain),
+          ),
+        ),
+      ),
+      Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          for (var i = 0; i < urls.length; i++)
+            GestureDetector(
+              onTap: () => _paginas.animateToPage(i, duration: const Duration(milliseconds: 250), curve: Curves.easeOut),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                margin: const EdgeInsets.symmetric(horizontal: 4),
+                width: i == _actual ? 18 : 8,
+                height: 8,
+                decoration: BoxDecoration(
+                  color: i == _actual ? esquema.primary : esquema.outlineVariant,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              ),
+            ),
+        ]),
+      ),
+    ]);
+  }
+}
+
+/// "Mis Reservas" de la AppBar: con texto en pantallas anchas y solo icono
+/// (con tooltip) en celulares, para que el título de la AppBar no se corte.
+class BotonMisReservas extends StatelessWidget {
+  const BotonMisReservas({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    void abrir() => Navigator.pushNamed(context, '/mis-reservas');
+    if (MediaQuery.sizeOf(context).width < 600) {
+      return IconButton(tooltip: 'Mis Reservas', onPressed: abrir, icon: const Icon(Icons.receipt_long));
+    }
+    return TextButton.icon(onPressed: abrir, icon: const Icon(Icons.receipt_long), label: const Text('Mis Reservas'));
   }
 }
 

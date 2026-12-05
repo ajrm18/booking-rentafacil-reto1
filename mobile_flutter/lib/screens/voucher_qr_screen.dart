@@ -27,12 +27,8 @@ class VoucherQrScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Voucher de reserva'),
-        actions: [
-          TextButton.icon(
-            onPressed: () => Navigator.pushNamed(context, '/mis-reservas'),
-            icon: const Icon(Icons.receipt_long),
-            label: const Text('Mis Reservas'),
-          ),
+        actions: const [
+          BotonMisReservas(),
         ],
       ),
       body: ListView(children: [

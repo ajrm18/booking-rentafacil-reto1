@@ -7,10 +7,10 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../config/api_config.dart';
-import '../models/servicio_item.dart';
 import '../providers/app_state_provider.dart';
 import '../widgets/comunes.dart';
 import '../widgets/selector_tema.dart';
+import '../widgets/tarjeta_vehiculo.dart';
 import 'login_screen.dart';
 
 /// Catálogo en vivo (GET /api/v3/autos): cuatro estados (cargando, error,
@@ -49,22 +49,17 @@ class _CatalogoScreenState extends State<CatalogoScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Catálogo de autos'),
-        actions: [
-          TextButton.icon(
-            onPressed: () => Navigator.pushNamed(context, '/mis-reservas'),
-            icon: const Icon(Icons.receipt_long),
-            label: const Text('Mis Reservas'),
-          ),
-          const BotonCerrarSesion(),
-          const MenuOpciones(),
+        actions: const [
+          BotonMisReservas(),
+          BotonCerrarSesion(),
+          MenuOpciones(),
         ],
       ),
       body: estado.cargandoCatalogo && items.isEmpty
           ? const Center(child: CircularProgressIndicator())
           : RefreshIndicator(
               onRefresh: estado.cargarCatalogo,
-              child: LayoutBuilder(builder: (context, c) {
-                final columnas = c.maxWidth >= 1100 ? 3 : (c.maxWidth >= 700 ? 2 : 1);
+              child: Builder(builder: (context) {
                 final encabezado = Padding(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
                   child: Text(
@@ -88,71 +83,10 @@ class _CatalogoScreenState extends State<CatalogoScreen> {
                     ],
                   );
                 }
-                return GridView.builder(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.all(12),
-                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: columnas,
-                    mainAxisExtent: 136,
-                    crossAxisSpacing: 8,
-                    mainAxisSpacing: 8,
-                  ),
-                  itemCount: items.length,
-                  itemBuilder: (context, i) => _TarjetaVehiculo(vehiculo: items[i]),
-                );
+                // 1 / 2 / 3 / 4 columnas según el ancho (ver columnasCatalogo).
+                return GridCatalogo(items: items);
               }),
             ),
-    );
-  }
-}
-
-class _TarjetaVehiculo extends StatelessWidget {
-  final VehiculoItem vehiculo;
-  const _TarjetaVehiculo({required this.vehiculo});
-
-  @override
-  Widget build(BuildContext context) {
-    final v = vehiculo;
-    final tema = Theme.of(context);
-    final detalles = [
-      if (v.anio != null) '${v.anio}',
-      if (v.transmision != null) v.transmision!,
-      if (v.asientos != null) '${v.asientos} pasajeros',
-    ].join(' · ');
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () => Navigator.pushNamed(context, '/detalle', arguments: v),
-        child: Row(children: [
-          FotoVehiculo(url: v.fotoUrl, width: 120, height: 136),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(v.nombre, style: tema.textTheme.titleMedium, maxLines: 1, overflow: TextOverflow.ellipsis),
-                  if (detalles.isNotEmpty)
-                    Text(detalles, style: tema.textTheme.bodySmall, maxLines: 1, overflow: TextOverflow.ellipsis),
-                  Text(
-                    v.precioDiario != null ? '${formatoMoneda(v.precioDiario, v.moneda)} / día' : 'Precio no disponible',
-                    style: tema.textTheme.titleSmall?.copyWith(color: tema.colorScheme.primary),
-                  ),
-                  Row(children: [
-                    Flexible(child: BadgeDisponibilidad(vehiculo: v)),
-                    const Spacer(),
-                    TextButton(
-                      onPressed: () => Navigator.pushNamed(context, '/detalle', arguments: v),
-                      child: const Text('Ver detalle'),
-                    ),
-                  ]),
-                ],
-              ),
-            ),
-          ),
-        ]),
-      ),
     );
   }
 }

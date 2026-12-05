@@ -194,12 +194,8 @@ class _DetalleScreenState extends State<DetalleScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(v.nombre),
-        actions: [
-          TextButton.icon(
-            onPressed: () => Navigator.pushNamed(context, '/mis-reservas'),
-            icon: const Icon(Icons.receipt_long),
-            label: const Text('Mis Reservas'),
-          ),
+        actions: const [
+          BotonMisReservas(),
         ],
       ),
       body: RefreshIndicator(
@@ -207,11 +203,10 @@ class _DetalleScreenState extends State<DetalleScreen> {
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
           children: [
-            ContenidoCentrado(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                AspectRatio(aspectRatio: 16 / 9, child: FotoVehiculo(url: v.fotoUrl)),
-                if (_actualizando) const LinearProgressIndicator(),
-                Padding(
+            LayoutBuilder(builder: (context, c) {
+              // Foto completa (contain, 16:10) y, si hay varias, PageView con puntos.
+              final galeria = GaleriaFotos(urls: v.imagenes.isNotEmpty ? v.imagenes : [if (v.fotoUrl != null) v.fotoUrl!]);
+              final datos = Padding(
                   padding: const EdgeInsets.all(16),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(v.nombre, style: tema.textTheme.headlineSmall),
@@ -327,9 +322,31 @@ class _DetalleScreenState extends State<DetalleScreen> {
                               : 'Reservar'),
                     ),
                   ]),
-                ),
-              ]),
-            ),
+                );
+              final columnaFoto = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                galeria,
+                if (_actualizando) const LinearProgressIndicator(),
+              ]);
+              // Tablet / computadora: foto a la izquierda y datos a la derecha.
+              if (c.maxWidth >= 900) {
+                return Align(
+                  alignment: Alignment.topCenter,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 1200),
+                    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Expanded(
+                        child: Padding(padding: const EdgeInsets.fromLTRB(16, 16, 0, 16), child: columnaFoto),
+                      ),
+                      Expanded(child: datos),
+                    ]),
+                  ),
+                );
+              }
+              // Celular: una columna centrada con ancho máximo ~700 px.
+              return ContenidoCentrado(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [columnaFoto, datos]),
+              );
+            }),
           ],
         ),
       ),

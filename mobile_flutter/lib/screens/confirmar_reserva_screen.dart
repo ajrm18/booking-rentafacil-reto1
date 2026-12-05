@@ -151,7 +151,7 @@ class _ConfirmarReservaScreenState extends State<ConfirmarReservaScreen> {
                   child: ListTile(
                     leading: ClipRRect(
                       borderRadius: BorderRadius.circular(6),
-                      child: FotoVehiculo(url: v.fotoUrl, width: 64, height: 48),
+                      child: FotoVehiculo(url: v.fotoUrl, width: 64, height: 48, fit: BoxFit.contain),
                     ),
                     title: Text(v.nombre),
                     subtitle: Text(
